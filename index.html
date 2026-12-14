@@ -128,11 +128,6 @@ function tokenizeLua(src) {
     if (/[0-9]/.test(c)) {
       let j = i; let isHex = false;
       while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) { if (src[j] === "x" || src[j] === "X") isHex = true; j++; }
-      // Handle a signed decimal exponent (1e-5, 2E+3, 1.5e+10, ...): the loop
-      // above already consumed the "e"/"E" itself (it's in the a-f range),
-      // so if it stopped right at a +/- followed by a digit, swallow the
-      // sign and the rest of the exponent's digits too. Skipped for hex
-      // literals (0x...), where "e" is just a hex digit, not an exponent.
       if (!isHex && j > i && /[eE]/.test(src[j - 1]) && (src[j] === "+" || src[j] === "-") && /[0-9]/.test(src[j + 1])) {
         j++; while (j < n && /[0-9]/.test(src[j])) j++;
       }
@@ -477,29 +472,39 @@ function extractLocalDeclaration(unit) {
     const rewrittenFirst = { ...first, header: [...assignPrefix, ...newHeader] };
     return { hoistNames: [name], rewrittenUnit: { items: [rewrittenFirst, ...unit.items.slice(1)] } };
   }
-  if (first.kind === "tokens" && first.tokens[0] && first.tokens[0].type === "keyword" && first.tokens[0].value === "local") {
-    const names = []; let idx = 1;
-    while (idx < first.tokens.length) {
-      const tk = first.tokens[idx];
-      if (tk.type === "identifier") { names.push(tk.value); idx++; continue; }
-      if (tk.type === "whitespace") { idx++; continue; }
-      if (tk.type === "symbol" && tk.value === ",") { idx++; continue; }
-      break;
+  if (first.kind === "tokens") {
+    // Lewati whitespace/newline (indentasi) di depan sebelum mengecek
+    // apakah statement ini diawali keyword "local" — unit di dalam
+    // fungsi/blok lain hampir selalu didahului token whitespace sisa
+    // indentasi asli, jadi mengecek tokens[0] secara langsung melewatkan
+    // kasus ini dan menyebabkan local gagal di-hoist (keluar scope saat
+    // dipecah ke cabang if/elseif terpisah).
+    let localIdx = 0;
+    while (first.tokens[localIdx] && (first.tokens[localIdx].type === "whitespace" || first.tokens[localIdx].type === "newline")) localIdx++;
+    if (first.tokens[localIdx] && first.tokens[localIdx].type === "keyword" && first.tokens[localIdx].value === "local") {
+      const names = []; let idx = localIdx + 1;
+      while (idx < first.tokens.length) {
+        const tk = first.tokens[idx];
+        if (tk.type === "identifier") { names.push(tk.value); idx++; continue; }
+        if (tk.type === "whitespace") { idx++; continue; }
+        if (tk.type === "symbol" && tk.value === ",") { idx++; continue; }
+        break;
+      }
+      let rest = [];
+      if (first.tokens[idx] && first.tokens[idx].type === "symbol" && first.tokens[idx].value === "=") rest = first.tokens.slice(idx);
+      const newItems = [];
+      if (rest.length > 0) {
+        const lhsTokens = [];
+        names.forEach((n, i) => {
+          if (i > 0) lhsTokens.push({ type: "symbol", value: "," });
+          lhsTokens.push({ type: "identifier", value: n });
+        });
+        lhsTokens.push({ type: "whitespace", value: " " });
+        newItems.push({ kind: "tokens", tokens: [...lhsTokens, ...rest] });
+      }
+      newItems.push(...unit.items.slice(1));
+      return { hoistNames: names, rewrittenUnit: { items: newItems } };
     }
-    let rest = [];
-    if (first.tokens[idx] && first.tokens[idx].type === "symbol" && first.tokens[idx].value === "=") rest = first.tokens.slice(idx);
-    const newItems = [];
-    if (rest.length > 0) {
-      const lhsTokens = [];
-      names.forEach((n, i) => {
-        if (i > 0) lhsTokens.push({ type: "symbol", value: "," });
-        lhsTokens.push({ type: "identifier", value: n });
-      });
-      lhsTokens.push({ type: "whitespace", value: " " });
-      newItems.push({ kind: "tokens", tokens: [...lhsTokens, ...rest] });
-    }
-    newItems.push(...unit.items.slice(1));
-    return { hoistNames: names, rewrittenUnit: { items: newItems } };
   }
   return { hoistNames: [], rewrittenUnit: unit };
 }
@@ -531,12 +536,6 @@ function buildDispatcher(units) {
     const id = idx + 1;
     const nextId = idx + 1 < caseTexts.length ? idx + 2 : 0;
     const branchKw = idx === 0 ? "if" : "elseif";
-    // A `return` must be the last statement of its OWN block in Lua/Luau.
-    // Wrap such a case in `do ... end` so the `return` is last inside that
-    // inner block, letting the (now unreachable, but syntactically legal)
-    // state-transition line still follow it. This also keeps the shape the
-    // unobfuscator's reverseFlatten() regex expects (every branch ends with
-    // `STATEVAR = N`), so reversing still works.
     if (caseEndsInReturn[idx]) {
       body += `${branchKw} ${stateVar} == ${id} then\ndo\n${text}\nend\n${stateVar} = ${nextId}\n`;
     } else {
@@ -620,7 +619,7 @@ function obfuscateLua(code, level) {
     }
     const slotOf = [];
     order.forEach((origIdx, slotIdx) => { slotOf[origIdx] = slotIdx + 1; });
-    for (let i = 0; i < rawStrings.length; i++) output = output.replace(`__PENDING_STR_${i}__`, `${N_STR}[${slotOf[i]}]`);
+    for (let i = 0; i < rawStrings.length; i++) output = output.replace(`__PENDING_STR_${i}__`, `${N_STR}(${slotOf[i]})`);
     const hexParts = order.map((origIdx) => {
       const s = rawStrings[origIdx]; let hex = "";
       for (let k = 0; k < s.length; k++) hex += s.charCodeAt(k).toString(16).padStart(2, "0");
@@ -630,7 +629,7 @@ function obfuscateLua(code, level) {
     for (let ci = 0; ci < hexParts.length; ci += 6) {
       hexArray += (ci > 0 ? ",\n" : "") + hexParts.slice(ci, ci + 6).join(", ");
     }
-    output = `local ${N_RAW} = {\n${hexArray}\n}\nlocal function ${N_DEC}(h) local s = "" for i = 1, #h, 2 do s = s .. string.char(tonumber(h:sub(i, i + 1), 16)) end return s end\nlocal ${N_STR} = setmetatable({}, { __index = function(_, i) return ${N_DEC}(${N_RAW}[i]) end })\n` + output;
+    output = `local ${N_RAW} = {\n${hexArray}\n}\nlocal function ${N_DEC}(h) local s = "" for i = 1, #h, 2 do s = s .. string.char(tonumber(h:sub(i, i + 1), 16)) end return s end\nlocal function ${N_STR}(i) return ${N_DEC}(${N_RAW}[i]) end\n` + output;
   }
 
   if (level >= 4) {
@@ -664,11 +663,6 @@ const LEVEL_DESC = {
 };
 
 // ===================== SISTEM LISENSI =====================
-// Statis & client-side: tidak ada server/database. Checksum di bawah cuma
-// mencegah tebak-tebakan kode asal-asalan, BUKAN enkripsi kuat — siapapun
-// yang baca source ini bisa lihat algoritmanya. Ganti LICENSE_SECRET dan
-// ADMIN_PASSWORD sebelum dipakai jualan beneran, lalu generate ulang semua
-// kode (kode lama otomatis invalid begitu secret diganti).
 const LICENSE_SECRET = "SallxINFINFERNAL-COMMUNITYi";
 const ADMIN_PASSWORD = "salman02703"; // ganti juga
 
@@ -761,12 +755,6 @@ const WA_NUMBER = "6281362616343";
 function waLink(text) { return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`; }
 
 // ===================== ENGINE UNOBFUSCATE LUA =====================
-// Catatan jujur: level 1 (komentar & spasi/indentasi asli) dan sebagian
-// level 2 (nama variabel ASLI) adalah informasi yang betul-betul dibuang
-// permanen saat obfuscate — tidak ada cara membalikkannya, di tool manapun.
-// Semua langkah di bawah membalikkan apa yang MEMANG masih bisa dibalikkan
-// secara matematis/struktural (level 3, 4, 5, 6), lalu merapikan ulang
-// (termasuk mengganti nama variabel acak jadi nama generik yang mudah dibaca).
 
 function stripAntiTamperGuard(code) {
   const re = /^if \([^\n]*\) and \(_G\.(_SallxINF_[0-9a-zA-Z]+) == nil\) then _G\.\1 = true else return end\n/;
@@ -803,11 +791,6 @@ function reverseFlatten(code) {
     let bodyOut = ""; let bm;
     while ((bm = branchRe.exec(branchesBlob)) !== null) {
       let piece = bm[1];
-      // Undo the `do ... end` wrapper that's inserted around a case whose
-      // last statement is `return` (see buildDispatcher in the obfuscator):
-      // only unwrap it when that `do` is the branch's own first statement
-      // and its matching `end` is the branch's own last statement, i.e. the
-      // whole branch body is exactly one `do ... end` block.
       const doWrapMatch = piece.match(/^do\n([\s\S]*)\nend$/);
       if (doWrapMatch) piece = doWrapMatch[1];
       bodyOut += piece + "\n";
@@ -835,7 +818,7 @@ function luaStringLiteral(s) {
 }
 
 function decryptStringTable(code) {
-  const re = /local (_0xR[0-9a-zA-Z]+) = \{\n([\s\S]*?)\n\}\nlocal function (_0xD[0-9a-zA-Z]+)\(h\) local s = "" for i = 1, #h, 2 do s = s \.\. string\.char\(tonumber\(h:sub\(i, i \+ 1\), 16\)\) end return s end\nlocal (_0xS[0-9a-zA-Z]+) = setmetatable\(\{\}, \{ __index = function\(_, i\) return \3\(\1\[i\]\) end \}\)\n/;
+  const re = /local (_0xR[0-9a-zA-Z]+) = \{\n([\s\S]*?)\n\}\nlocal function (_0xD[0-9a-zA-Z]+)\(h\) local s = "" for i = 1, #h, 2 do s = s \.\. string\.char\(tonumber\(h:sub\(i, i \+ 1\), 16\)\) end return s end\nlocal function (_0xS[0-9a-zA-Z]+)\(i\) return \3\(\1\[i\]\) end\n/;
   const m = code.match(re);
   if (!m) return { code, removed: false };
   const hexBlob = m[2];
@@ -847,7 +830,7 @@ function decryptStringTable(code) {
     return s;
   });
   let rest = code.slice(0, m.index) + code.slice(m.index + m[0].length);
-  const usageRe = new RegExp(proxyName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\[(\\d+)\\]", "g");
+  const usageRe = new RegExp(proxyName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\((\\d+)\\)", "g");
   rest = rest.replace(usageRe, (full, idx) => {
     const n = parseInt(idx, 10);
     const s = strings[n - 1];
