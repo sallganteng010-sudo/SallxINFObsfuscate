@@ -1,70 +1,3 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>SallxINFObsfuscate</title>
-<meta name="claude:search" content="Dashboard tool bergaya console gelap futuristik untuk menyamarkan (obfuscate) dan membalik (unobfuscate) kode Lua/Luau. Tempel skrip, pilih tingkat 1 sampai 6 untuk obfuscate, atau tempel hasil obfuscate untuk dibalik sebisa mungkin, lalu salin atau unduh hasilnya. Ada sidebar penukar tool dengan dua slot tool lain berlabel 'Segera'." />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #F3F5F8; --panel-top:#FFFFFF; --panel-bottom:#F0F2F6; --edge:#E1E6EE;
-    --ink:#1C2638; --ink-dim:#647089; --placeholder:#A9B2C3;
-    --cyan:#0E9488; --cyan-ink:#06332F; --violet:#7C5CFA; --amber:#B9790A;
-    --bevel-hi: rgba(17,24,39,0.06); --bevel-lo: rgba(17,24,39,0.10); --bevel-out: rgba(17,24,39,0.12);
-    --grid-line: rgba(14,148,136,0.06);
-    color-scheme: light;
-    box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg:#080B12; --panel-top:#141C2B; --panel-bottom:#0E1420; --edge:#1C2638;
-      --ink:#D8E6F5; --ink-dim:#5E7190; --placeholder:#3A4863;
-      --cyan:#3DFBE0; --cyan-ink:#E8FFFB; --violet:#9D7BFF; --amber:#FFB454;
-      --bevel-hi: rgba(255,255,255,0.07); --bevel-lo: rgba(0,0,0,0.5); --bevel-out: rgba(0,0,0,0.7);
-      --grid-line: rgba(61,251,224,0.035);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg:#080B12; --panel-top:#141C2B; --panel-bottom:#0E1420; --edge:#1C2638;
-    --ink:#D8E6F5; --ink-dim:#5E7190; --placeholder:#3A4863;
-    --cyan:#3DFBE0; --cyan-ink:#E8FFFB; --violet:#9D7BFF; --amber:#FFB454;
-    --bevel-hi: rgba(255,255,255,0.07); --bevel-lo: rgba(0,0,0,0.5); --bevel-out: rgba(0,0,0,0.7);
-    --grid-line: rgba(61,251,224,0.035);
-    color-scheme: dark;
-  }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
-  * { box-sizing: border-box; }
-  body { margin:0; background: var(--bg); color: var(--ink); font-family:'Space Grotesk',system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
-  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
-  .bevel-panel { background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom)); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -1px 0 var(--bevel-lo), 0 14px 34px -16px var(--bevel-out), 0 0 0 1px var(--edge); border-radius:12px; border:1px solid transparent; }
-  .bevel-btn { background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom)); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 4px 12px -4px var(--bevel-out); border:1px solid var(--edge); border-radius:8px; transition: transform .12s ease; cursor:pointer; color:var(--ink); }
-  .bevel-btn:active { transform: translateY(2px); }
-  .bevel-btn-cyan { background: linear-gradient(180deg, color-mix(in srgb, var(--cyan) 30%, var(--panel-top)), color-mix(in srgb, var(--cyan) 16%, var(--panel-bottom))); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 24px -4px var(--cyan), 0 6px 16px -6px var(--bevel-out); border:1px solid var(--cyan); border-radius:12px; cursor:pointer; color:var(--cyan-ink); font-weight:600; }
-  .bevel-btn-cyan:active { transform: translateY(2px); }
-  @keyframes pulseGlow { 0%,100%{box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 20px -4px var(--cyan), 0 6px 16px -6px var(--bevel-out);} 50%{box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 34px -2px var(--cyan), 0 6px 16px -6px var(--bevel-out);} }
-  .pulse-cyan { animation: pulseGlow 2.4s ease-in-out infinite; }
-  .grid-bg { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size:36px 36px; }
-  textarea, input { font-family: inherit; }
-  textarea::placeholder, input::placeholder { color: var(--placeholder); }
-  ::-webkit-scrollbar { width:8px; height:8px; }
-  ::-webkit-scrollbar-thumb { background: var(--edge); border-radius:4px; }
-  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-</style>
-</head>
-<body>
-<div id="root"></div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
-
-<script type="text/babel" data-presets="react">
 const { useState, useEffect } = React;
 
 // ===================== ENGINE OBFUSCATE LUA =====================
@@ -454,12 +387,17 @@ function extractLocalDeclaration(unit) {
       if (h.type === "identifier") nameTokens.push(h);
     }
     const name = nameTokens.map((t) => t.value).join("");
-    const newHeader = []; let skippedLocal = false;
+    const newHeader = []; let skippedLocal = false; let skippingName = false;
     for (const h of first.header) {
       if (!skippedLocal && h.type === "keyword" && h.value === "local") { skippedLocal = true; continue; }
+      if (h.type === "keyword" && h.value === "function") { newHeader.push(h); skippingName = true; continue; }
+      if (skippingName) {
+        if (h.type === "symbol" && h.value === "(") { skippingName = false; newHeader.push(h); continue; }
+        continue;
+      }
       newHeader.push(h);
     }
-    const assignPrefix = [{ type: "identifier", value: name }, { type: "symbol", value: "=" }];
+    const assignPrefix = [{ type: "identifier", value: name }, { type: "whitespace", value: " " }, { type: "symbol", value: "=" }];
     const rewrittenFirst = { ...first, header: [...assignPrefix, ...newHeader] };
     return { hoistNames: [name], rewrittenUnit: { items: [rewrittenFirst, ...unit.items.slice(1)] } };
   }
@@ -481,6 +419,7 @@ function extractLocalDeclaration(unit) {
         if (i > 0) lhsTokens.push({ type: "symbol", value: "," });
         lhsTokens.push({ type: "identifier", value: n });
       });
+      lhsTokens.push({ type: "whitespace", value: " " });
       newItems.push({ kind: "tokens", tokens: [...lhsTokens, ...rest] });
     }
     newItems.push(...unit.items.slice(1));
@@ -489,22 +428,44 @@ function extractLocalDeclaration(unit) {
   return { hoistNames: [], rewrittenUnit: unit };
 }
 
+function unitEndsInReturn(unit) {
+  if (unit.items.length === 0) return false;
+  const last = unit.items[unit.items.length - 1];
+  if (last.kind !== "tokens") return false;
+  for (const t of last.tokens) {
+    if (t.type === "whitespace" || t.type === "newline") continue;
+    return t.type === "keyword" && t.value === "return";
+  }
+  return false;
+}
+
 function buildDispatcher(units) {
   const salt = randomSuffix();
   const stateVar = `_0xfl${salt}`;
-  const hoistAll = []; const caseTexts = [];
+  const hoistAll = []; const caseTexts = []; const caseEndsInReturn = [];
   units.forEach((unit) => {
     const { hoistNames, rewrittenUnit } = extractLocalDeclaration(unit);
     hoistAll.push(...hoistNames);
     caseTexts.push(rewrittenUnit.items.map(serializeItem).join(""));
+    caseEndsInReturn.push(unitEndsInReturn(rewrittenUnit));
   });
   let hoistDecl = hoistAll.length > 0 ? `local ${hoistAll.join(", ")}\n` : "";
-  let body = `${hoistDecl}local ${stateVar} = 1\nwhile ${stateVar} ~= 0 do\n`;
+  let body = `\n${hoistDecl}local ${stateVar} = 1\nwhile ${stateVar} ~= 0 do\n`;
   caseTexts.forEach((text, idx) => {
     const id = idx + 1;
     const nextId = idx + 1 < caseTexts.length ? idx + 2 : 0;
     const branchKw = idx === 0 ? "if" : "elseif";
-    body += `${branchKw} ${stateVar} == ${id} then\n${text}\n${stateVar} = ${nextId}\n`;
+    // A `return` must be the last statement of its OWN block in Lua/Luau.
+    // Wrap such a case in `do ... end` so the `return` is last inside that
+    // inner block, letting the (now unreachable, but syntactically legal)
+    // state-transition line still follow it. This also keeps the shape the
+    // unobfuscator's reverseFlatten() regex expects (every branch ends with
+    // `STATEVAR = N`), so reversing still works.
+    if (caseEndsInReturn[idx]) {
+      body += `${branchKw} ${stateVar} == ${id} then\ndo\n${text}\nend\n${stateVar} = ${nextId}\n`;
+    } else {
+      body += `${branchKw} ${stateVar} == ${id} then\n${text}\n${stateVar} = ${nextId}\n`;
+    }
   });
   body += `end\nend\n`;
   return [{ kind: "tokens", tokens: [{ type: "raw", value: body }] }];
@@ -764,7 +725,17 @@ function reverseFlatten(code) {
     const escaped = stateVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const branchRe = new RegExp("(?:if|elseif)\\s+" + escaped + "\\s*==\\s*\\d+\\s*then\\n([\\s\\S]*?)\\n" + escaped + "\\s*=\\s*\\d+\\n", "g");
     let bodyOut = ""; let bm;
-    while ((bm = branchRe.exec(branchesBlob)) !== null) bodyOut += bm[1] + "\n";
+    while ((bm = branchRe.exec(branchesBlob)) !== null) {
+      let piece = bm[1];
+      // Undo the `do ... end` wrapper that's inserted around a case whose
+      // last statement is `return` (see buildDispatcher in the obfuscator):
+      // only unwrap it when that `do` is the branch's own first statement
+      // and its matching `end` is the branch's own last statement, i.e. the
+      // whole branch body is exactly one `do ... end` block.
+      const doWrapMatch = piece.match(/^do\n([\s\S]*)\nend$/);
+      if (doWrapMatch) piece = doWrapMatch[1];
+      bodyOut += piece + "\n";
+    }
     const replacement = hoistDecl + bodyOut;
     code = code.slice(0, realStart) + replacement + code.slice(matchStart + m[0].length);
   }
@@ -1310,6 +1281,3 @@ function App() {
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App />);
-</script>
-</body>
-</html>
