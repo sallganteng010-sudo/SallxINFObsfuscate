@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SallxINFObsfuscate</title>
+<meta name="claude:search" content="Dashboard tool bergaya console gelap futuristik untuk menyamarkan (obfuscate) dan membalik (unobfuscate) kode Lua/Luau. Tempel skrip, pilih tingkat 1 sampai 6 untuk obfuscate, atau tempel hasil obfuscate untuk dibalik sebisa mungkin, lalu salin atau unduh hasilnya. Ada sidebar penukar tool dengan dua slot tool lain berlabel 'Segera'." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F3F5F8; --panel-top:#FFFFFF; --panel-bottom:#F0F2F6; --edge:#E1E6EE;
+    --ink:#1C2638; --ink-dim:#647089; --placeholder:#A9B2C3;
+    --cyan:#0E9488; --cyan-ink:#06332F; --violet:#7C5CFA; --amber:#B9790A;
+    --bevel-hi: rgba(17,24,39,0.06); --bevel-lo: rgba(17,24,39,0.10); --bevel-out: rgba(17,24,39,0.12);
+    --grid-line: rgba(14,148,136,0.06);
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#080B12; --panel-top:#141C2B; --panel-bottom:#0E1420; --edge:#1C2638;
+      --ink:#D8E6F5; --ink-dim:#5E7190; --placeholder:#3A4863;
+      --cyan:#3DFBE0; --cyan-ink:#E8FFFB; --violet:#9D7BFF; --amber:#FFB454;
+      --bevel-hi: rgba(255,255,255,0.07); --bevel-lo: rgba(0,0,0,0.5); --bevel-out: rgba(0,0,0,0.7);
+      --grid-line: rgba(61,251,224,0.035);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#080B12; --panel-top:#141C2B; --panel-bottom:#0E1420; --edge:#1C2638;
+    --ink:#D8E6F5; --ink-dim:#5E7190; --placeholder:#3A4863;
+    --cyan:#3DFBE0; --cyan-ink:#E8FFFB; --violet:#9D7BFF; --amber:#FFB454;
+    --bevel-hi: rgba(255,255,255,0.07); --bevel-lo: rgba(0,0,0,0.5); --bevel-out: rgba(0,0,0,0.7);
+    --grid-line: rgba(61,251,224,0.035);
+    color-scheme: dark;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body { margin:0; background: var(--bg); color: var(--ink); font-family:'Space Grotesk',system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .mono { font-family:'JetBrains Mono',ui-monospace,monospace; }
+  .bevel-panel { background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom)); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -1px 0 var(--bevel-lo), 0 14px 34px -16px var(--bevel-out), 0 0 0 1px var(--edge); border-radius:12px; border:1px solid transparent; }
+  .bevel-btn { background: linear-gradient(180deg, var(--panel-top), var(--panel-bottom)); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 4px 12px -4px var(--bevel-out); border:1px solid var(--edge); border-radius:8px; transition: transform .12s ease; cursor:pointer; color:var(--ink); }
+  .bevel-btn:active { transform: translateY(2px); }
+  .bevel-btn-cyan { background: linear-gradient(180deg, color-mix(in srgb, var(--cyan) 30%, var(--panel-top)), color-mix(in srgb, var(--cyan) 16%, var(--panel-bottom))); box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 24px -4px var(--cyan), 0 6px 16px -6px var(--bevel-out); border:1px solid var(--cyan); border-radius:12px; cursor:pointer; color:var(--cyan-ink); font-weight:600; }
+  .bevel-btn-cyan:active { transform: translateY(2px); }
+  @keyframes pulseGlow { 0%,100%{box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 20px -4px var(--cyan), 0 6px 16px -6px var(--bevel-out);} 50%{box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -2px 0 var(--bevel-lo), 0 0 34px -2px var(--cyan), 0 6px 16px -6px var(--bevel-out);} }
+  .pulse-cyan { animation: pulseGlow 2.4s ease-in-out infinite; }
+  .grid-bg { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size:36px 36px; }
+  textarea, input { font-family: inherit; }
+  textarea::placeholder, input::placeholder { color: var(--placeholder); }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background: var(--edge); border-radius:4px; }
+  :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+
+// ===================== ENGINE OBFUSCATE LUA =====================
+
+const LUA_KEYWORDS = new Set([
+  "and","break","do","else","elseif","end","false","for","function","goto","if","in",
+  "local","nil","not","or","repeat","return","then","true","until","while"
+]);
+
+function longBracketLevel(str, pos) {
+  if (str[pos] !== "[") return -1;
+  let j = pos + 1, level = 0;
+  while (str[j] === "=") { level++; j++; }
+  if (str[j] === "[") return level;
+  return -1;
+}
+
+function tokenizeLua(src) {
+  const tokens = [];
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === " " || c === "\t" || c === "\r") {
+      let j = i;
+      while (j < n && (src[j] === " " || src[j] === "\t" || src[j] === "\r")) j++;
+      tokens.push({ type: "whitespace", value: src.slice(i, j) }); i = j; continue;
+    }
+    if (c === "\n") { tokens.push({ type: "newline", value: "\n" }); i++; continue; }
+    if (c === "-" && src[i + 1] === "-") {
+      const lvl = longBracketLevel(src, i + 2);
+      if (lvl >= 0) {
+        const closeTag = "]" + "=".repeat(lvl) + "]";
+        const end = src.indexOf(closeTag, i + 2 + lvl + 2);
+        const stop = end === -1 ? n : end + closeTag.length;
+        tokens.push({ type: "comment", value: src.slice(i, stop) }); i = stop; continue;
+      } else {
+        let j = i; while (j < n && src[j] !== "\n") j++;
+        tokens.push({ type: "comment", value: src.slice(i, j) }); i = j; continue;
+      }
+    }
+    if (c === "[") {
+      const lvl = longBracketLevel(src, i);
+      if (lvl >= 0) {
+        const closeTag = "]" + "=".repeat(lvl) + "]";
+        const contentStart = i + 2 + lvl;
+        const end = src.indexOf(closeTag, contentStart);
+        const stop = end === -1 ? n : end + closeTag.length;
+        tokens.push({ type: "longstring", value: src.slice(i, stop) }); i = stop; continue;
+      }
+    }
+    if (c === '"' || c === "'") {
+      const quote = c; let j = i + 1, escaped = false;
+      while (j < n) {
+        if (src[j] === "\\" && !escaped) { escaped = true; j++; continue; }
+        if (src[j] === quote && !escaped) { j++; break; }
+        escaped = false; j++;
+      }
+      tokens.push({ type: "string", value: src.slice(i, j) }); i = j; continue;
+    }
+    if (/[0-9]/.test(c)) {
+      let j = i; while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) j++;
+      tokens.push({ type: "number", value: src.slice(i, j) }); i = j; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i; while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      tokens.push({ type: LUA_KEYWORDS.has(word) ? "keyword" : "identifier", value: word }); i = j; continue;
+    }
+    const threeChar = src.slice(i, i + 3);
+    if (threeChar === "...") { tokens.push({ type: "symbol", value: "..." }); i += 3; continue; }
+    const twoChar = src.slice(i, i + 2);
+    if (["==","~=","<=",">=","..","::"].includes(twoChar)) { tokens.push({ type: "symbol", value: twoChar }); i += 2; continue; }
+    tokens.push({ type: "symbol", value: c }); i++;
+  }
+  return tokens;
+}
+
+function stripCommentsAndWhitespace(tokens) {
+  const out = []; let lastWasNewline = false;
+  for (const t of tokens) {
+    if (t.type === "comment") continue;
+    if (t.type === "whitespace") { out.push({ type: "whitespace", value: " " }); continue; }
+    if (t.type === "newline") { if (lastWasNewline) continue; out.push(t); lastWasNewline = true; continue; }
+    lastWasNewline = false; out.push(t);
+  }
+  return out;
+}
+
+function collectRenameCandidates(tokens) {
+  const candidates = new Set();
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type !== "keyword") continue;
+    if (t.value === "local") {
+      let j = i + 1;
+      while (tokens[j] && tokens[j].type === "whitespace") j++;
+      if (tokens[j] && tokens[j].type === "keyword" && tokens[j].value === "function") continue;
+      while (tokens[j]) {
+        if (tokens[j].type === "identifier") { candidates.add(tokens[j].value); j++; }
+        else if (tokens[j].type === "whitespace" || (tokens[j].type === "symbol" && tokens[j].value === ",")) { j++; }
+        else break;
+      }
+    }
+    if (t.value === "function") {
+      let j = i + 1, guard = 0;
+      while (tokens[j] && !(tokens[j].type === "symbol" && tokens[j].value === "(") && guard < 50) { j++; guard++; }
+      if (tokens[j] && tokens[j].type === "symbol" && tokens[j].value === "(") {
+        j++;
+        while (tokens[j] && !(tokens[j].type === "symbol" && tokens[j].value === ")")) {
+          if (tokens[j].type === "identifier") candidates.add(tokens[j].value);
+          j++;
+        }
+      }
+    }
+    if (t.value === "for") {
+      let j = i + 1;
+      while (tokens[j] && !(tokens[j].type === "keyword" && (tokens[j].value === "in" || tokens[j].value === "do")) && !(tokens[j].type === "symbol" && tokens[j].value === "=")) {
+        if (tokens[j].type === "identifier") candidates.add(tokens[j].value);
+        j++;
+      }
+    }
+  }
+  return candidates;
+}
+
+function isTableKeyPosition(tokens, idx) {
+  let p = idx - 1;
+  while (tokens[p] && tokens[p].type === "whitespace") p--;
+  const prevIsOpenBraceOrComma = tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "{" || tokens[p].value === ",");
+  if (!prevIsOpenBraceOrComma) return false;
+  let f = idx + 1;
+  while (tokens[f] && tokens[f].type === "whitespace") f++;
+  return !!(tokens[f] && tokens[f].type === "symbol" && tokens[f].value === "=");
+}
+
+function unescapeLuaString(raw) {
+  let out = "";
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "\\") {
+      const next = raw[i + 1];
+      const map = { n: "\n", t: "\t", r: "\r", a: "\x07", b: "\b", f: "\f", v: "\v", "\\": "\\", '"': '"', "'": "'" };
+      if (map[next] !== undefined) { out += map[next]; i++; }
+      else if (/[0-9]/.test(next)) {
+        let j = i + 1, numStr = "";
+        while (j < raw.length && /[0-9]/.test(raw[j]) && numStr.length < 3) { numStr += raw[j]; j++; }
+        out += String.fromCharCode(parseInt(numStr, 10)); i = j - 1;
+      } else { out += next; i++; }
+    } else out += raw[i];
+  }
+  return out;
+}
+
+function extractLongStringContent(raw) {
+  const lvl = longBracketLevel(raw, 0);
+  if (lvl < 0) return raw;
+  const openLen = 2 + lvl;
+  let content = raw.slice(openLen, raw.length - openLen);
+  if (content.startsWith("\n")) content = content.slice(1);
+  return content;
+}
+
+function obfuscateNumberLiteral(raw) {
+  if (!/^[0-9]+$/.test(raw)) return raw;
+  const value = parseInt(raw, 10);
+  if (value === 0 || value > 999999) return raw;
+  const pattern = Math.floor(Math.random() * 3);
+  if (pattern === 0) { const a = Math.floor(Math.random() * value); return `(${a}+${value - a})`; }
+  if (pattern === 1) { const extra = Math.floor(Math.random() * 500) + 1; return `(${value + extra}-${extra})`; }
+  if (value % 2 === 0) return `(${value / 2}*2)`;
+  const a = Math.floor(Math.random() * value);
+  return `(${a}+${value - a})`;
+}
+
+function randomSuffix() { return Math.random().toString(36).slice(2, 8); }
+
+function parseItems(tokens, start, stopWords) {
+  const items = []; let run = []; let i = start; let depth = 0;
+  const flushRun = () => { if (run.length > 0) { items.push({ kind: "tokens", tokens: run }); run = []; } };
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === "keyword" && stopWords.includes(t.value) && depth === 0) break;
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) { depth++; run.push(t); i++; continue; }
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) { depth = Math.max(0, depth - 1); run.push(t); i++; continue; }
+    if (depth === 0 && t.type === "keyword" && (t.value === "do" || t.value === "while" || t.value === "for" || t.value === "repeat")) {
+      flushRun(); const parsed = parseSimpleBlock(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "if") {
+      flushRun(); const parsed = parseIfBlock(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "function") {
+      flushRun(); const parsed = parseFunctionBlock(tokens, i, []); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "local") {
+      let p = i + 1;
+      while (tokens[p] && tokens[p].type === "whitespace") p++;
+      if (tokens[p] && tokens[p].type === "keyword" && tokens[p].value === "function") {
+        flushRun(); const parsed = parseFunctionBlock(tokens, p, [t]); items.push(parsed.item); i = parsed.next; continue;
+      }
+    }
+    run.push(t); i++;
+  }
+  flushRun();
+  return { items, next: i };
+}
+
+function parseSimpleBlock(tokens, start) {
+  const kw = tokens[start].value;
+  if (kw === "do") {
+    const header = [tokens[start]];
+    const parsed = parseItems(tokens, start + 1, ["end"]);
+    const footer = [tokens[parsed.next]];
+    return { item: { kind: "simpleblock", keyword: "do", header, body: parsed.items, footer }, next: parsed.next + 1 };
+  }
+  if (kw === "while" || kw === "for") {
+    let i = start; const header = []; let depth = 0;
+    while (i < tokens.length) {
+      const t = tokens[i]; header.push(t);
+      if (t.type === "symbol" && (t.value === "(" || t.value === "[")) depth++;
+      if (t.type === "symbol" && (t.value === ")" || t.value === "]")) depth = Math.max(0, depth - 1);
+      if (depth === 0 && t.type === "keyword" && t.value === "do") { i++; break; }
+      i++;
+    }
+    const parsed = parseItems(tokens, i, ["end"]);
+    const footer = [tokens[parsed.next]];
+    return { item: { kind: "simpleblock", keyword: kw, header, body: parsed.items, footer }, next: parsed.next + 1 };
+  }
+  let i = start + 1, depth = 0, nestedRepeat = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) depth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) depth = Math.max(0, depth - 1);
+    if (depth === 0 && t.type === "keyword" && t.value === "repeat") nestedRepeat++;
+    if (depth === 0 && t.type === "keyword" && t.value === "until") { if (nestedRepeat === 0) break; nestedRepeat--; }
+    i++;
+  }
+  let j = i + 1, exprDepth = 0;
+  while (j < tokens.length) {
+    const t = tokens[j];
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) exprDepth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) exprDepth = Math.max(0, exprDepth - 1);
+    if (exprDepth === 0 && t.type === "newline") break;
+    j++;
+  }
+  return { item: { kind: "repeat", raw: tokens.slice(start, j) }, next: j };
+}
+
+function parseIfBlock(tokens, start) {
+  const branches = []; let i = start;
+  while (true) {
+    const header = []; let depth = 0;
+    while (i < tokens.length) {
+      const t = tokens[i]; header.push(t);
+      if (t.type === "symbol" && (t.value === "(" || t.value === "[")) depth++;
+      if (t.type === "symbol" && (t.value === ")" || t.value === "]")) depth = Math.max(0, depth - 1);
+      if (depth === 0 && t.type === "keyword" && t.value === "then") { i++; break; }
+      i++;
+    }
+    const parsed = parseItems(tokens, i, ["elseif", "else", "end"]);
+    branches.push({ header, body: parsed.items }); i = parsed.next;
+    const nextTok = tokens[i];
+    if (nextTok && nextTok.type === "keyword" && nextTok.value === "elseif") continue;
+    if (nextTok && nextTok.type === "keyword" && nextTok.value === "else") {
+      const parsedElse = parseItems(tokens, i + 1, ["end"]);
+      branches.push({ header: [nextTok], body: parsedElse.items }); i = parsedElse.next;
+    }
+    break;
+  }
+  const footer = [tokens[i]];
+  return { item: { kind: "if", branches, footer }, next: i + 1 };
+}
+
+function parseFunctionBlock(tokens, start, localPrefix) {
+  let i = start; const header = [...localPrefix]; let depth = 0;
+  while (i < tokens.length) {
+    const t = tokens[i]; header.push(t);
+    if (t.type === "symbol" && t.value === "(") depth++;
+    if (t.type === "symbol" && t.value === ")") { depth--; if (depth === 0) { i++; break; } }
+    i++;
+  }
+  const parsed = parseItems(tokens, i, ["end"]);
+  const footer = [tokens[parsed.next]];
+  return { item: { kind: "simpleblock", keyword: "function", header, body: parsed.items, footer }, next: parsed.next + 1 };
+}
+
+function containsDirectBreakOrGoto(items) {
+  for (const item of items) {
+    if (item.kind === "tokens") {
+      if (item.tokens.some((t) => t.type === "keyword" && (t.value === "break" || t.value === "goto")) ||
+          item.tokens.some((t) => t.type === "symbol" && t.value === "::")) return true;
+    } else if (item.kind === "if") {
+      for (const br of item.branches) if (containsDirectBreakOrGoto(br.body)) return true;
+    } else if (item.kind === "simpleblock" && item.keyword === "do") {
+      if (containsDirectBreakOrGoto(item.body)) return true;
+    }
+  }
+  return false;
+}
+
+function splitRunByNewline(tokensRun) {
+  const pieces = []; let current = []; let depth = 0;
+  for (let idx = 0; idx < tokensRun.length; idx++) {
+    const t = tokensRun[idx]; current.push(t);
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) depth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) depth = Math.max(0, depth - 1);
+    if (depth === 0 && t.type === "newline") {
+      let p = idx + 1;
+      while (tokensRun[p] && tokensRun[p].type === "whitespace") p++;
+      const nextTok = tokensRun[p];
+      const ambiguous = !!nextTok && nextTok.type === "symbol" && (nextTok.value === "(" || nextTok.value === "[");
+      if (!ambiguous) { pieces.push(current); current = []; }
+    }
+  }
+  if (current.length > 0) pieces.push(current);
+  return pieces.filter((p) => p.some((t) => t.type !== "whitespace" && t.type !== "newline"));
+}
+
+function runEndsCleanly(tokens) {
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const t = tokens[i];
+    if (t.type === "whitespace") continue;
+    if (t.type === "newline") return true;
+    if (t.type === "symbol" && t.value === ";") return true;
+    return false;
+  }
+  return true;
+}
+
+function groupIntoUnits(items) {
+  const units = []; let pending = []; let pendingEndsCleanly = true;
+  const closeUnit = () => { if (pending.length > 0) units.push({ items: pending }); pending = []; pendingEndsCleanly = true; };
+  for (const item of items) {
+    if (item.kind === "tokens") {
+      const pieces = splitRunByNewline(item.tokens);
+      if (pieces.length === 0) continue;
+      for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+        const piece = pieces[pIdx];
+        if (pIdx === 0 && !pendingEndsCleanly) { pending.push({ kind: "tokens", tokens: piece }); }
+        else { closeUnit(); pending.push({ kind: "tokens", tokens: piece }); }
+        if (pIdx < pieces.length - 1) closeUnit();
+        else { pendingEndsCleanly = runEndsCleanly(item.tokens); if (pendingEndsCleanly) closeUnit(); }
+      }
+      continue;
+    }
+    if (item.kind === "if" || item.kind === "repeat" || (item.kind === "simpleblock" && item.keyword !== "function")) {
+      closeUnit(); pending.push(item); closeUnit(); continue;
+    }
+    if (item.kind === "simpleblock" && item.keyword === "function") {
+      const standalone = pendingEndsCleanly;
+      if (standalone) { closeUnit(); pending.push(item); closeUnit(); }
+      else { pending.push(item); pendingEndsCleanly = false; }
+      continue;
+    }
+  }
+  closeUnit();
+  return units;
+}
+
+function serializeItem(item) {
+  if (item.kind === "tokens") return item.tokens.map((t) => t.value).join("");
+  if (item.kind === "repeat") return item.raw.map((t) => t.value).join("");
+  if (item.kind === "if") {
+    return item.branches.map((br) => br.header.map((t) => t.value).join("") + br.body.map(serializeItem).join("")).join("") + item.footer.map((t) => t.value).join("");
+  }
+  if (item.kind === "simpleblock") {
+    return item.header.map((t) => t.value).join("") + item.body.map(serializeItem).join("") + item.footer.map((t) => t.value).join("");
+  }
+  return "";
+}
+
+function transformItemChildren(item) {
+  if (item.kind === "tokens" || item.kind === "repeat") return item;
+  if (item.kind === "if") return { kind: "if", branches: item.branches.map((br) => ({ header: br.header, body: flattenItems(br.body) })), footer: item.footer };
+  if (item.kind === "simpleblock") return { ...item, body: flattenItems(item.body) };
+  return item;
+}
+
+function extractLocalDeclaration(unit) {
+  if (unit.items.length === 0) return { hoistNames: [], rewrittenUnit: unit };
+  const first = unit.items[0];
+  if (first.kind === "simpleblock" && first.keyword === "function" && first.header[0] && first.header[0].type === "keyword" && first.header[0].value === "local") {
+    const nameTokens = []; let seenFunction = false;
+    for (const h of first.header) {
+      if (h.type === "keyword" && h.value === "function") { seenFunction = true; continue; }
+      if (!seenFunction) continue;
+      if (h.type === "symbol" && h.value === "(") break;
+      if (h.type === "identifier") nameTokens.push(h);
+    }
+    const name = nameTokens.map((t) => t.value).join("");
+    const newHeader = []; let skippedLocal = false; let skippingName = false;
+    for (const h of first.header) {
+      if (!skippedLocal && h.type === "keyword" && h.value === "local") { skippedLocal = true; continue; }
+      if (h.type === "keyword" && h.value === "function") { newHeader.push(h); skippingName = true; continue; }
+      if (skippingName) {
+        if (h.type === "symbol" && h.value === "(") { skippingName = false; newHeader.push(h); continue; }
+        continue;
+      }
+      newHeader.push(h);
+    }
+    const assignPrefix = [{ type: "identifier", value: name }, { type: "whitespace", value: " " }, { type: "symbol", value: "=" }];
+    const rewrittenFirst = { ...first, header: [...assignPrefix, ...newHeader] };
+    return { hoistNames: [name], rewrittenUnit: { items: [rewrittenFirst, ...unit.items.slice(1)] } };
+  }
+  if (first.kind === "tokens" && first.tokens[0] && first.tokens[0].type === "keyword" && first.tokens[0].value === "local") {
+    const names = []; let idx = 1;
+    while (idx < first.tokens.length) {
+      const tk = first.tokens[idx];
+      if (tk.type === "identifier") { names.push(tk.value); idx++; continue; }
+      if (tk.type === "whitespace") { idx++; continue; }
+      if (tk.type === "symbol" && tk.value === ",") { idx++; continue; }
+      break;
+    }
+    let rest = [];
+    if (first.tokens[idx] && first.tokens[idx].type === "symbol" && first.tokens[idx].value === "=") rest = first.tokens.slice(idx);
+    const newItems = [];
+    if (rest.length > 0) {
+      const lhsTokens = [];
+      names.forEach((n, i) => {
+        if (i > 0) lhsTokens.push({ type: "symbol", value: "," });
+        lhsTokens.push({ type: "identifier", value: n });
+      });
+      lhsTokens.push({ type: "whitespace", value: " " });
+      newItems.push({ kind: "tokens", tokens: [...lhsTokens, ...rest] });
+    }
+    newItems.push(...unit.items.slice(1));
+    return { hoistNames: names, rewrittenUnit: { items: newItems } };
+  }
+  return { hoistNames: [], rewrittenUnit: unit };
+}
+
+function unitEndsInReturn(unit) {
+  if (unit.items.length === 0) return false;
+  const last = unit.items[unit.items.length - 1];
+  if (last.kind !== "tokens") return false;
+  for (const t of last.tokens) {
+    if (t.type === "whitespace" || t.type === "newline") continue;
+    return t.type === "keyword" && t.value === "return";
+  }
+  return false;
+}
+
+function buildDispatcher(units) {
+  const salt = randomSuffix();
+  const stateVar = `_0xfl${salt}`;
+  const hoistAll = []; const caseTexts = []; const caseEndsInReturn = [];
+  units.forEach((unit) => {
+    const { hoistNames, rewrittenUnit } = extractLocalDeclaration(unit);
+    hoistAll.push(...hoistNames);
+    caseTexts.push(rewrittenUnit.items.map(serializeItem).join(""));
+    caseEndsInReturn.push(unitEndsInReturn(rewrittenUnit));
+  });
+  let hoistDecl = hoistAll.length > 0 ? `local ${hoistAll.join(", ")}\n` : "";
+  let body = `\n${hoistDecl}local ${stateVar} = 1\nwhile ${stateVar} ~= 0 do\n`;
+  caseTexts.forEach((text, idx) => {
+    const id = idx + 1;
+    const nextId = idx + 1 < caseTexts.length ? idx + 2 : 0;
+    const branchKw = idx === 0 ? "if" : "elseif";
+    // A `return` must be the last statement of its OWN block in Lua/Luau.
+    // Wrap such a case in `do ... end` so the `return` is last inside that
+    // inner block, letting the (now unreachable, but syntactically legal)
+    // state-transition line still follow it. This also keeps the shape the
+    // unobfuscator's reverseFlatten() regex expects (every branch ends with
+    // `STATEVAR = N`), so reversing still works.
+    if (caseEndsInReturn[idx]) {
+      body += `${branchKw} ${stateVar} == ${id} then\ndo\n${text}\nend\n${stateVar} = ${nextId}\n`;
+    } else {
+      body += `${branchKw} ${stateVar} == ${id} then\n${text}\n${stateVar} = ${nextId}\n`;
+    }
+  });
+  body += `end\nend\n`;
+  return [{ kind: "tokens", tokens: [{ type: "raw", value: body }] }];
+}
+
+function flattenItems(items) {
+  const processedChildren = items.map(transformItemChildren);
+  if (containsDirectBreakOrGoto(items)) return processedChildren;
+  const units = groupIntoUnits(processedChildren);
+  if (units.length < 2) return processedChildren;
+  return buildDispatcher(units);
+}
+
+function itemsToTokens(items) {
+  return items.map((item) => ({ type: "raw", value: serializeItem(item) }));
+}
+
+function obfuscateLua(code, level) {
+  let tokens = tokenizeLua(code);
+  const salt = randomSuffix();
+  const N_RAW = `_0xR${salt}`, N_STR = `_0xS${salt}`, N_DEC = `_0xD${salt}`;
+  const N_DM1 = `_0xA${salt}`, N_DM2 = `_0xB${salt}`, N_JUNKFN = `_0xJ${salt}`, N_GUARD = `_SallxINF_${salt}`;
+
+  if (level >= 1) tokens = stripCommentsAndWhitespace(tokens);
+
+  if (level >= 2) {
+    const candidates = collectRenameCandidates(tokens);
+    const nameMap = {}; let counter = 0;
+    candidates.forEach((name) => { nameMap[name] = `_0x${salt}${(counter++).toString(16)}`; });
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t.type === "identifier" && nameMap[t.value] !== undefined) {
+        let p = i - 1;
+        while (tokens[p] && tokens[p].type === "whitespace") p--;
+        if (tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "." || tokens[p].value === ":")) continue;
+        if (isTableKeyPosition(tokens, i)) continue;
+        tokens[i] = { type: t.type, value: nameMap[t.value] };
+      }
+    }
+  }
+
+  const rawStrings = [];
+  if (level >= 3) {
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t.type === "string") {
+        rawStrings.push(unescapeLuaString(t.value.slice(1, -1)));
+        tokens[i] = { type: "raw", value: `__PENDING_STR_${rawStrings.length - 1}__` };
+      } else if (t.type === "longstring") {
+        rawStrings.push(extractLongStringContent(t.value));
+        tokens[i] = { type: "raw", value: `__PENDING_STR_${rawStrings.length - 1}__` };
+      }
+    }
+  }
+
+  if (level >= 4) {
+    for (let i = 0; i < tokens.length; i++) {
+      if (tokens[i].type === "number") tokens[i] = { type: "raw", value: obfuscateNumberLiteral(tokens[i].value) };
+    }
+  }
+
+  if (level >= 6) {
+    try {
+      const tree = parseItems(tokens, 0, []).items;
+      tokens = itemsToTokens(flattenItems(tree));
+    } catch (e) { /* fallback aman: jangan flatten */ }
+  }
+
+  let output = tokens.map((t) => t.value).join("");
+
+  if (level >= 3 && rawStrings.length > 0) {
+    const order = rawStrings.map((_, idx) => idx);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const slotOf = [];
+    order.forEach((origIdx, slotIdx) => { slotOf[origIdx] = slotIdx + 1; });
+    for (let i = 0; i < rawStrings.length; i++) output = output.replace(`__PENDING_STR_${i}__`, `${N_STR}[${slotOf[i]}]`);
+    const hexParts = order.map((origIdx) => {
+      const s = rawStrings[origIdx]; let hex = "";
+      for (let k = 0; k < s.length; k++) hex += s.charCodeAt(k).toString(16).padStart(2, "0");
+      return `"${hex}"`;
+    });
+    let hexArray = "";
+    for (let ci = 0; ci < hexParts.length; ci += 6) {
+      hexArray += (ci > 0 ? ",\n" : "") + hexParts.slice(ci, ci + 6).join(", ");
+    }
+    output = `local ${N_RAW} = {\n${hexArray}\n}\nlocal function ${N_DEC}(h) local s = "" for i = 1, #h, 2 do s = s .. string.char(tonumber(h:sub(i, i + 1), 16)) end return s end\nlocal ${N_STR} = setmetatable({}, { __index = function(_, i) return ${N_DEC}(${N_RAW}[i]) end })\n` + output;
+  }
+
+  if (level >= 4) {
+    const dummyOps = [
+      `local ${N_JUNKFN} = function(a, b) local c = a + b for i = 1, 3 do c = c - 1 end return c end`,
+      `local ${N_JUNKFN} = function(x) local t = {} for i = 1, 4 do t[i] = x * i end return t end`,
+      `local ${N_JUNKFN} = function() local n = 0 while n < 2 do n = n + 1 end return n end`
+    ];
+    output = `local ${N_DM1} = "SallxINF_Protect"\nlocal ${N_DM2} = {1, 2, 3}\n${dummyOps[Math.floor(Math.random() * dummyOps.length)]}\n` + output;
+  }
+
+  if (level >= 5) {
+    const predicates = [
+      `if (os.clock() >= 0) and (_G.${N_GUARD} == nil) then _G.${N_GUARD} = true else return end`,
+      `if ((2 + 2) == 4) and (_G.${N_GUARD} == nil) then _G.${N_GUARD} = true else return end`,
+      `if (#tostring(os.time()) > 0) and (_G.${N_GUARD} == nil) then _G.${N_GUARD} = true else return end`
+    ];
+    output = predicates[Math.floor(Math.random() * predicates.length)] + "\n" + output;
+  }
+
+  return output || "-- Hasil kosong";
+}
+
+const LEVEL_DESC = {
+  1: { title: "Dasar", desc: "Hapus komentar & spasi.", isPremium: false },
+  2: { title: "Menengah", desc: "Rename variabel & parameter, aman dari field access.", isPremium: false },
+  3: { title: "Lanjut", desc: "Enkripsi string + long-bracket string, urutan diacak.", isPremium: true },
+  4: { title: "Tinggi", desc: "Dummy code acak + angka literal dipecah jadi ekspresi.", isPremium: true },
+  5: { title: "Guras", desc: "Anti-tamper + opaque predicate, nama internal diacak.", isPremium: true },
+  6: { title: "Flatten", desc: "Control-flow flattening, skip otomatis untuk break/goto/repeat.", isPremium: true }
+};
+
+// ===================== SISTEM LISENSI =====================
+// Statis & client-side: tidak ada server/database. Checksum di bawah cuma
+// mencegah tebak-tebakan kode asal-asalan, BUKAN enkripsi kuat — siapapun
+// yang baca source ini bisa lihat algoritmanya. Ganti LICENSE_SECRET dan
+// ADMIN_PASSWORD sebelum dipakai jualan beneran, lalu generate ulang semua
+// kode (kode lama otomatis invalid begitu secret diganti).
+const LICENSE_SECRET = "SallxINFINFERNAL-COMMUNITYi";
+const ADMIN_PASSWORD = "salman02703"; // ganti juga
+
+function licenseChecksum(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h.toString(36).toUpperCase().padStart(4, "0").slice(-4);
+}
+
+function randomPayload(len) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+const TIER_INFO = {
+  A: { label: "Obfuscate Lv 3-4", price: "Rp20.000 / bulan", levels: [3, 4], kind: "subscription" },
+  B: { label: "Obfuscate Lv 5 (+3-4)", price: "Rp35.000 / bulan", levels: [3, 4, 5], kind: "subscription" },
+  C: { label: "Obfuscate Lv 6 (+3-4-5)", price: "Rp50.000 / bulan", levels: [3, 4, 5, 6], kind: "subscription" },
+  P: { label: "Obfuscate Permanent (semua level)", price: "Rp100.000 sekali bayar", levels: [3, 4, 5, 6], kind: "permanent" },
+  U: { label: "Unobfuscate", price: "Rp150.000 / bulan", levels: [], kind: "subscription" }
+};
+
+function generateLicense(tierCode) {
+  const payload = randomPayload(6);
+  const check = licenseChecksum(`${tierCode}|${payload}|${LICENSE_SECRET}`);
+  return `SLX-${tierCode}-${payload}-${check}`;
+}
+
+function validateLicense(code) {
+  const parts = code.trim().toUpperCase().split("-");
+  if (parts.length !== 4 || parts[0] !== "SLX") return { valid: false };
+  const [, tierCode, payload, check] = parts;
+  if (!TIER_INFO[tierCode]) return { valid: false };
+  const expected = licenseChecksum(`${tierCode}|${payload}|${LICENSE_SECRET}`);
+  if (expected !== check) return { valid: false };
+  return { valid: true, tier: tierCode };
+}
+
+function loadLicenseState() {
+  try {
+    const raw = localStorage.getItem("sallx_license_state");
+    if (!raw) return { obfPermanent: false, obfSub: null, unobfSub: null };
+    const parsed = JSON.parse(raw);
+    return { obfPermanent: false, obfSub: null, unobfSub: null, ...parsed };
+  } catch (e) { return { obfPermanent: false, obfSub: null, unobfSub: null }; }
+}
+
+function saveLicenseState(state) {
+  try { localStorage.setItem("sallx_license_state", JSON.stringify(state)); } catch (e) {}
+}
+
+function applyLicense(tierCode, state) {
+  const now = Date.now();
+  const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+  const next = { ...state };
+  if (tierCode === "P") next.obfPermanent = true;
+  else if (tierCode === "A" || tierCode === "B" || tierCode === "C") next.obfSub = { tier: tierCode, expiry: now + THIRTY_DAYS };
+  else if (tierCode === "U") next.unobfSub = { expiry: now + THIRTY_DAYS };
+  return next;
+}
+
+function getUnlockedObfLevels(state) {
+  if (state.obfPermanent) return [3, 4, 5, 6];
+  if (state.obfSub && state.obfSub.expiry > Date.now()) return TIER_INFO[state.obfSub.tier].levels;
+  return [];
+}
+
+function isUnobfUnlocked(state) {
+  return !!(state.unobfSub && state.unobfSub.expiry > Date.now());
+}
+
+function formatExpiry(ts) {
+  return new Date(ts).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function obfStatusText(state) {
+  if (state.obfPermanent) return "Permanent (semua level) ✓";
+  if (state.obfSub && state.obfSub.expiry > Date.now()) return `${TIER_INFO[state.obfSub.tier].label} aktif s/d ${formatExpiry(state.obfSub.expiry)}`;
+  return "Gratis (Lv 1-2 saja)";
+}
+
+function unobfStatusText(state) {
+  if (state.unobfSub && state.unobfSub.expiry > Date.now()) return `Aktif s/d ${formatExpiry(state.unobfSub.expiry)}`;
+  return "Terkunci";
+}
+
+const WA_NUMBER = "6281362616343";
+function waLink(text) { return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`; }
+
+// ===================== ENGINE UNOBFUSCATE LUA =====================
+// Catatan jujur: level 1 (komentar & spasi/indentasi asli) dan sebagian
+// level 2 (nama variabel ASLI) adalah informasi yang betul-betul dibuang
+// permanen saat obfuscate — tidak ada cara membalikkannya, di tool manapun.
+// Semua langkah di bawah membalikkan apa yang MEMANG masih bisa dibalikkan
+// secara matematis/struktural (level 3, 4, 5, 6), lalu merapikan ulang
+// (termasuk mengganti nama variabel acak jadi nama generik yang mudah dibaca).
+
+function stripAntiTamperGuard(code) {
+  const re = /^if \([^\n]*\) and \(_G\.(_SallxINF_[0-9a-zA-Z]+) == nil\) then _G\.\1 = true else return end\n/;
+  const m = code.match(re);
+  if (m) return { code: code.slice(m[0].length), removed: true };
+  return { code, removed: false };
+}
+
+function stripDummyCodeBlock(code) {
+  const re = /^local _0xA[0-9a-zA-Z]+ = "SallxINF_Protect"\nlocal _0xB[0-9a-zA-Z]+ = \{1, 2, 3\}\nlocal _0xJ[0-9a-zA-Z]+ = function[^\n]*\n/;
+  const m = code.match(re);
+  if (m) return { code: code.slice(m[0].length), removed: true };
+  return { code, removed: false };
+}
+
+function reverseFlatten(code) {
+  const re = /local\s+(_0xfl[0-9a-zA-Z]+)\s*=\s*1\nwhile\s+\1\s*~=\s*0\s*do\n((?:(?:if|elseif)\s+\1\s*==\s*\d+\s*then\n[\s\S]*?\n\1\s*=\s*\d+\n)+)end\nend\n/;
+  let didAny = false;
+  let passes = 0;
+  while (passes < 40) {
+    const m = code.match(re);
+    if (!m) break;
+    didAny = true; passes++;
+    const stateVar = m[1];
+    const matchStart = m.index;
+    const before = code.slice(0, matchStart);
+    const hoistRe = /local ([A-Za-z_][A-Za-z0-9_, ]*)\n$/;
+    const hm = before.match(hoistRe);
+    let hoistDecl = "", realStart = matchStart;
+    if (hm) { hoistDecl = hm[0]; realStart = matchStart - hoistDecl.length; }
+    const branchesBlob = m[2];
+    const escaped = stateVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const branchRe = new RegExp("(?:if|elseif)\\s+" + escaped + "\\s*==\\s*\\d+\\s*then\\n([\\s\\S]*?)\\n" + escaped + "\\s*=\\s*\\d+\\n", "g");
+    let bodyOut = ""; let bm;
+    while ((bm = branchRe.exec(branchesBlob)) !== null) {
+      let piece = bm[1];
+      // Undo the `do ... end` wrapper that's inserted around a case whose
+      // last statement is `return` (see buildDispatcher in the obfuscator):
+      // only unwrap it when that `do` is the branch's own first statement
+      // and its matching `end` is the branch's own last statement, i.e. the
+      // whole branch body is exactly one `do ... end` block.
+      const doWrapMatch = piece.match(/^do\n([\s\S]*)\nend$/);
+      if (doWrapMatch) piece = doWrapMatch[1];
+      bodyOut += piece + "\n";
+    }
+    const replacement = hoistDecl + bodyOut;
+    code = code.slice(0, realStart) + replacement + code.slice(matchStart + m[0].length);
+  }
+  return { code, removed: didAny };
+}
+
+function luaStringLiteral(s) {
+  let out = '"';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]; const cc = s.charCodeAt(i);
+    if (ch === "\\") out += "\\\\";
+    else if (ch === '"') out += '\\"';
+    else if (ch === "\n") out += "\\n";
+    else if (ch === "\r") out += "\\r";
+    else if (ch === "\t") out += "\\t";
+    else if (cc < 32 || cc === 127) out += "\\" + cc;
+    else out += ch;
+  }
+  out += '"';
+  return out;
+}
+
+function decryptStringTable(code) {
+  const re = /local (_0xR[0-9a-zA-Z]+) = \{\n([\s\S]*?)\n\}\nlocal function (_0xD[0-9a-zA-Z]+)\(h\) local s = "" for i = 1, #h, 2 do s = s \.\. string\.char\(tonumber\(h:sub\(i, i \+ 1\), 16\)\) end return s end\nlocal (_0xS[0-9a-zA-Z]+) = setmetatable\(\{\}, \{ __index = function\(_, i\) return \3\(\1\[i\]\) end \}\)\n/;
+  const m = code.match(re);
+  if (!m) return { code, removed: false };
+  const hexBlob = m[2];
+  const hexParts = hexBlob.split(",").map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/^"|"$/g, ""));
+  const proxyName = m[4];
+  const strings = hexParts.map((hex) => {
+    let s = "";
+    for (let i = 0; i < hex.length; i += 2) s += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+    return s;
+  });
+  let rest = code.slice(0, m.index) + code.slice(m.index + m[0].length);
+  const usageRe = new RegExp(proxyName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\[(\\d+)\\]", "g");
+  rest = rest.replace(usageRe, (full, idx) => {
+    const n = parseInt(idx, 10);
+    const s = strings[n - 1];
+    return s === undefined ? full : luaStringLiteral(s);
+  });
+  return { code: rest, removed: true };
+}
+
+function reverseNumberObfuscation(code) {
+  let changed = false;
+  let out = code.replace(/\((\d+)\+(\d+)\)/g, (full, a, b) => { changed = true; return String(parseInt(a, 10) + parseInt(b, 10)); });
+  out = out.replace(/\((\d+)-(\d+)\)/g, (full, a, b) => { changed = true; return String(parseInt(a, 10) - parseInt(b, 10)); });
+  out = out.replace(/\((\d+)\*2\)/g, (full, a) => { changed = true; return String(parseInt(a, 10) * 2); });
+  return { code: out, removed: changed };
+}
+
+function simplifyIdentifiers(code) {
+  const tokens = tokenizeLua(code);
+  const map = {}; let counter = 0;
+  for (const t of tokens) {
+    if (t.type === "identifier" && /^_0x[0-9a-zA-Z]+$/.test(t.value) && map[t.value] === undefined) {
+      counter++; map[t.value] = `var${counter}`;
+    }
+  }
+  if (Object.keys(map).length === 0) return { code, removed: false };
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === "identifier" && map[t.value] !== undefined) {
+      let p = i - 1;
+      while (tokens[p] && tokens[p].type === "whitespace") p--;
+      if (tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "." || tokens[p].value === ":")) continue;
+      tokens[i] = { type: t.type, value: map[t.value] };
+    }
+  }
+  return { code: tokens.map((t) => t.value).join(""), removed: true };
+}
+
+function beautifyLua(code) {
+  const rawLines = code.split("\n").map((l) => l.trim());
+  let depth = 0;
+  const out = [];
+  for (const line of rawLines) {
+    if (line === "") { out.push(""); continue; }
+    const isEnd = /^end\b/.test(line);
+    const isUntil = /^until\b/.test(line);
+    const isElse = /^else\b/.test(line) && !/^elseif\b/.test(line);
+    const isElseif = /^elseif\b/.test(line);
+    let printDepth = depth;
+    if (isEnd || isUntil || isElse || isElseif) printDepth = Math.max(0, depth - 1);
+    out.push("  ".repeat(printDepth) + line);
+    if (isEnd || isUntil) { depth = Math.max(0, depth - 1); continue; }
+    if (isElse || isElseif) { depth = printDepth + 1; continue; }
+    const endsThen = /\bthen$/.test(line);
+    const endsDo = /\bdo$/.test(line);
+    const isRepeat = /^repeat$/.test(line);
+    const isFunctionHeader = /\bfunction\b[^\n]*\)$/.test(line);
+    if (endsThen || endsDo || isRepeat || isFunctionHeader) depth = depth + 1;
+  }
+  return out.join("\n");
+}
+
+function unobfuscateLua(input, opts) {
+  opts = opts || {};
+  let code = input;
+  const notes = [];
+
+  const anti = stripAntiTamperGuard(code);
+  code = anti.code;
+  if (anti.removed) notes.push("Anti-tamper guard (level 5) berhasil dihapus.");
+
+  const dummy = stripDummyCodeBlock(code);
+  code = dummy.code;
+  if (dummy.removed) notes.push("Dummy code / junk function (level 4) berhasil dihapus.");
+
+  const flat = reverseFlatten(code);
+  code = flat.code;
+  if (flat.removed) notes.push("Control-flow flattening (level 6) berhasil dibalik — urutan eksekusi asli disusun ulang.");
+
+  const dec = decryptStringTable(code);
+  code = dec.code;
+  if (dec.removed) notes.push("String terenkripsi (level 3) berhasil didekripsi jadi literal string biasa.");
+
+  const num = reverseNumberObfuscation(code);
+  code = num.code;
+  if (num.removed) notes.push("Angka yang dipecah jadi ekspresi (level 4) berhasil dihitung ulang jadi angka asli.");
+
+  let rename = { removed: false };
+  if (opts.simplifyNames !== false) {
+    rename = simplifyIdentifiers(code);
+    code = rename.code;
+    if (rename.removed) notes.push("Nama variabel acak diganti jadi nama generik (var1, var2, ...). Nama ASLI tidak mungkin dipulihkan karena memang sudah dibuang permanen saat level 2.");
+  }
+
+  code = beautifyLua(code);
+
+  if (notes.length === 0) notes.push("Tidak ada pola hasil SallxINFObsfuscate yang terdeteksi — kode ditampilkan apa adanya (sudah dirapikan indentasinya saja).");
+
+  return { code, notes };
+}
+
+// ===================== SHELL MULTI-TOOL =====================
+
+const TOOLS = [
+  { id: "obfuscator", name: "SallxINFObsfuscate", available: true },
+  { id: "mesh3d", name: "Img → 3D Mesh", available: false },
+  { id: "texture", name: "Texture Baker", available: false }
+];
+
+function ToolIcon({ id }) {
+  if (id === "obfuscator") return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M8 4L2 12l6 8M16 4l6 8-6 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  );
+  if (id === "mesh3d") return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M12 2v20M3 7l9 5 9-5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+  );
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" /><circle cx="9" cy="9" r="2" stroke="currentColor" strokeWidth="2" /><path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="2" /></svg>
+  );
+}
+
+async function getDownloadsNamespace() {
+  if (!window.claude || typeof window.claude.use !== "function") return null;
+  try { return await window.claude.use("downloads"); } catch (e) { return null; }
+}
+
+function App() {
+  const [activeTool, setActiveTool] = useState("obfuscator");
+  const [mode, setMode] = useState("obfuscate"); // "obfuscate" | "unobfuscate"
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [level, setLevel] = useState(1);
+  const [simplifyNames, setSimplifyNames] = useState(true);
+  const [notes, setNotes] = useState([]);
+  const [showToast, setShowToast] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
+  const [licenseState, setLicenseState] = useState(loadLicenseState);
+  const [licenseInput, setLicenseInput] = useState("");
+  const [showBuyModal, setShowBuyModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPasswordInput, setAdminPasswordInput] = useState("");
+  const [adminGenTier, setAdminGenTier] = useState("A");
+  const [adminGenCode, setAdminGenCode] = useState("");
+
+  const unlockedObfLevels = getUnlockedObfLevels(licenseState);
+  const obfUnlockedSet = new Set(unlockedObfLevels);
+  const unobfUnlocked = isUnobfUnlocked(licenseState);
+
+  const fireToast = (msg) => { setToastMsg(msg); setShowToast(true); };
+
+  const handleActivateLicense = () => {
+    if (!licenseInput.trim()) return fireToast("Masukkan kode lisensi dulu.");
+    const result = validateLicense(licenseInput);
+    if (!result.valid) return fireToast("Kode lisensi tidak valid.");
+    const next = applyLicense(result.tier, licenseState);
+    setLicenseState(next);
+    saveLicenseState(next);
+    setLicenseInput("");
+    setShowBuyModal(false);
+    fireToast(`Berhasil! ${TIER_INFO[result.tier].label} aktif.`);
+  };
+
+  const handleAdminUnlock = () => {
+    if (adminPasswordInput === ADMIN_PASSWORD) { setAdminUnlocked(true); setAdminPasswordInput(""); fireToast("Admin terbuka."); }
+    else fireToast("Password salah.");
+  };
+
+  const handleGenerate = () => setAdminGenCode(generateLicense(adminGenTier));
+
+  const handleRun = () => {
+    if (!input.trim()) return fireToast("Masukkan kode Lua terlebih dahulu!");
+    if (mode === "obfuscate") {
+      const locked = level > 2 && !obfUnlockedSet.has(level);
+      if (locked) { setShowBuyModal(true); return fireToast("Level ini terkunci. Silakan beli akses."); }
+      setOutput(obfuscateLua(input, level));
+      setNotes([]);
+      fireToast("Kode berhasil disamarkan.");
+    } else {
+      if (!unobfUnlocked) { setShowBuyModal(true); return fireToast("Unobfuscate terkunci. Silakan beli akses."); }
+      const result = unobfuscateLua(input, { simplifyNames });
+      setOutput(result.code);
+      setNotes(result.notes);
+      fireToast("Selesai mencoba membalikkan kode.");
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!output) return;
+    try { await navigator.clipboard.writeText(output); fireToast("Kode disalin ke clipboard."); }
+    catch { fireToast("Gagal menyalin. Tekan lama pada kotak output."); }
+  };
+
+  const handleDownload = async () => {
+    if (!output) return fireToast("Belum ada hasil untuk diunduh.");
+    const downloads = await getDownloadsNamespace();
+    const filenamePrefix = mode === "obfuscate" ? "obfuscated" : "unobfuscated";
+    if (!downloads) {
+      try {
+        const blob = new Blob([output], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = `${filenamePrefix}_${Date.now()}.txt`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        fireToast("File .txt berhasil diunduh.");
+      } catch (e) { fireToast("Gagal mengunduh file."); }
+      return;
+    }
+    try {
+      const res = await downloads.save({ filename: `${filenamePrefix}_${Date.now()}.txt`, data: output });
+      fireToast(res.status === "saved" ? "File berhasil diunduh (.txt)." : "File dikirim.");
+    } catch (err) {
+      const code = err && err.code;
+      if (code === "declined") fireToast("Unduh dibatalkan.");
+      else fireToast("Gagal mengunduh file.");
+    }
+  };
+
+  const selectTool = (t) => {
+    if (!t.available) return fireToast(`${t.name} belum tersedia.`);
+    setActiveTool(t.id);
+  };
+
+  const selectMode = (m) => {
+    setMode(m);
+    setOutput("");
+    setNotes([]);
+  };
+
+  useEffect(() => {
+    if (showToast) { const timer = setTimeout(() => setShowToast(false), 2600); return () => clearTimeout(timer); }
+  }, [showToast]);
+
+  return (
+    <main style={{ position: "relative", minHeight: "100vh" }}>
+      <div className="grid-bg" style={{ position: "fixed", inset: 0, pointerEvents: "none", maskImage: "radial-gradient(ellipse at center, black, transparent 75%)", WebkitMaskImage: "radial-gradient(ellipse at center, black, transparent 75%)" }} />
+
+      <div style={{ position: "fixed", top: "1.25rem", left: "50%", transform: showToast ? "translate(-50%,0)" : "translate(-50%,-16px)", opacity: showToast ? 1 : 0, transition: "all .3s", zIndex: 50, pointerEvents: "none" }}>
+        <div className="bevel-btn" style={{ padding: "10px 20px", fontSize: 14, fontWeight: 500, maxWidth: "88vw" }}>{toastMsg}</div>
+      </div>
+
+      <nav className="bevel-panel" style={{ position: "relative", zIndex: 10, display: "flex", gap: 8, overflowX: "auto", padding: 12, borderRadius: 0, borderLeft: "none", borderRight: "none", borderTop: "none" }}>
+        {TOOLS.map((t) => {
+          const active = activeTool === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => selectTool(t)}
+              className="bevel-btn"
+              style={{
+                position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 4,
+                padding: "10px 16px", flexShrink: 0, opacity: t.available ? 1 : 0.45,
+                borderColor: active ? "var(--cyan)" : "var(--edge)", color: active ? "var(--cyan)" : "var(--ink-dim)"
+              }}
+            >
+              <ToolIcon id={t.id} />
+              <span className="mono" style={{ fontSize: 9, whiteSpace: "nowrap" }}>{t.name}</span>
+              {!t.available && (
+                <span className="mono" style={{ position: "absolute", bottom: -8, fontSize: 8, padding: "0 4px", borderRadius: 999, border: "1px solid var(--amber)", color: "var(--amber)", background: "var(--panel-top)" }}>Segera</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div style={{ position: "relative", zIndex: 0, maxWidth: 960, margin: "0 auto", padding: "28px 20px" }}>
+        <header style={{ marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>{TOOLS.find((t) => t.id === activeTool).name}</h1>
+            <p className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", margin: "4px 0 0" }}>
+              {activeTool === "obfuscator" ? (mode === "obfuscate" ? "6 tingkat samaran, tokenizer-based" : "Membalikkan hasil SallxINFObsfuscate sebisa mungkin") : "Tool ini sedang dikembangkan"}
+            </p>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button onClick={() => setShowBuyModal(true)} className="bevel-btn-cyan" style={{ padding: "8px 16px", fontSize: 12 }}>Beli Akses</button>
+            <button onClick={() => setShowAdminModal(true)} className="bevel-btn" title="Admin" style={{ width: 36, height: 36, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" strokeWidth="1.5" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <div className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: -12, marginBottom: 20 }}>
+          Obfuscate: {obfStatusText(licenseState)} · Unobfuscate: {unobfStatusText(licenseState)}
+        </div>
+
+        {activeTool === "obfuscator" ? (
+          <React.Fragment>
+            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+              <button
+                onClick={() => selectMode("obfuscate")}
+                className="bevel-btn"
+                style={{ flex: 1, padding: "10px 0", fontSize: 13, fontWeight: 600, borderColor: mode === "obfuscate" ? "var(--cyan)" : "var(--edge)", color: mode === "obfuscate" ? "var(--cyan)" : "var(--ink-dim)" }}
+              >
+                Obfuscate
+              </button>
+              <button
+                onClick={() => selectMode("unobfuscate")}
+                className="bevel-btn"
+                style={{ flex: 1, padding: "10px 0", fontSize: 13, fontWeight: 600, borderColor: mode === "unobfuscate" ? "var(--violet)" : "var(--edge)", color: mode === "unobfuscate" ? "var(--violet)" : "var(--ink-dim)" }}
+              >
+                Unobfuscate
+              </button>
+            </div>
+
+            <section style={{ display: "grid", gridTemplateColumns: "1fr", gap: 16 }} className="io-grid">
+              <div className="bevel-panel" style={{ padding: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Input</span>
+                  <button onClick={() => setInput("")} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--ink-dim)" }}>Hapus</button>
+                </div>
+                <textarea
+                  value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false}
+                  placeholder={mode === "obfuscate" ? "-- tempel kode Lua di sini..." : "-- tempel hasil SallxINFObsfuscate di sini..."}
+                  className="mono"
+                  style={{ height: 280, width: "100%", resize: "none", background: "transparent", border: "none", outline: "none", color: "var(--ink)", fontSize: 13, lineHeight: 1.6 }}
+                />
+              </div>
+              <div className="bevel-panel" style={{ padding: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Output</span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={handleCopy} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--ink-dim)" }}>Salin</button>
+                    <button onClick={handleDownload} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--violet)", borderColor: "var(--violet)" }}>Unduh .txt</button>
+                  </div>
+                </div>
+                <textarea
+                  value={output} onChange={(e) => setOutput(e.target.value)} spellCheck={false}
+                  placeholder="-- hasil akan muncul di sini..."
+                  className="mono"
+                  style={{ height: 280, width: "100%", resize: "none", background: "transparent", border: "none", outline: "none", color: "var(--ink)", fontSize: 13, lineHeight: 1.6 }}
+                />
+              </div>
+            </section>
+
+            {mode === "obfuscate" ? (
+              <section className="bevel-panel" style={{ marginTop: 16, padding: 16 }}>
+                <span style={{ display: "block", marginBottom: 12, fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Tingkat obfuscation</span>
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  {[1, 2, 3, 4, 5, 6].map((lvl, idx) => {
+                    const locked = lvl > 2 && !obfUnlockedSet.has(lvl);
+                    const active = level === lvl;
+                    return (
+                      <div key={lvl} style={{ display: "flex", alignItems: "center", flex: 1 }}>
+                        <button
+                          onClick={() => { if (locked) setShowBuyModal(true); else setLevel(lvl); }}
+                          className="mono"
+                          style={{
+                            width: 36, height: 36, borderRadius: 999, flexShrink: 0, fontWeight: 600, fontSize: 12, cursor: "pointer",
+                            border: active ? "1px solid var(--cyan)" : "1px solid var(--edge)",
+                            background: active ? "color-mix(in srgb, var(--cyan) 18%, var(--panel-top))" : "var(--panel-top)",
+                            color: active ? "var(--cyan)" : "var(--ink-dim)",
+                            boxShadow: active ? "0 0 14px -2px var(--cyan)" : "none",
+                            display: "flex", alignItems: "center", justifyContent: "center"
+                          }}
+                        >
+                          {locked ? (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" style={{ color: "var(--amber)" }}>
+                              <rect x="5" y="11" width="14" height="9" rx="1.5" stroke="currentColor" strokeWidth="2" />
+                              <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" strokeWidth="2" />
+                            </svg>
+                          ) : lvl}
+                        </button>
+                        {idx < 5 && <div style={{ height: 2, flex: 1, background: level > lvl ? "var(--cyan)" : "var(--edge)", opacity: level > lvl ? 0.5 : 1 }} />}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div style={{ marginTop: 12 }}>
+                  <p style={{ fontSize: 14, fontWeight: 500, margin: 0 }}>
+                    Level {level} — {LEVEL_DESC[level].title}
+                    {LEVEL_DESC[level].isPremium && <span className="mono" style={{ marginLeft: 8, fontSize: 10, padding: "2px 6px", borderRadius: 4, border: "1px solid var(--amber)", color: "var(--amber)" }}>premium</span>}
+                  </p>
+                  <p className="mono" style={{ marginTop: 4, fontSize: 12, color: "var(--ink-dim)" }}>{LEVEL_DESC[level].desc}</p>
+                </div>
+              </section>
+            ) : (
+              <section className="bevel-panel" style={{ marginTop: 16, padding: 16 }}>
+                {!unobfUnlocked && (
+                  <div className="bevel-panel" style={{ padding: 14, marginBottom: 14, border: "1px solid var(--amber)" }}>
+                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "var(--amber)" }}>Unobfuscate terkunci</p>
+                    <p className="mono" style={{ margin: "6px 0 10px", fontSize: 11, color: "var(--ink-dim)" }}>Butuh langganan {TIER_INFO.U.price} untuk pakai fitur ini.</p>
+                    <button onClick={() => setShowBuyModal(true)} className="bevel-btn-cyan" style={{ padding: "8px 16px", fontSize: 12 }}>Beli Akses</button>
+                  </div>
+                )}
+                <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                  <input type="checkbox" checked={simplifyNames} onChange={(e) => setSimplifyNames(e.target.checked)} style={{ width: 16, height: 16 }} />
+                  <span style={{ fontSize: 13 }}>Sederhanakan nama variabel acak jadi var1, var2, ...</span>
+                </label>
+                <p className="mono" style={{ marginTop: 10, fontSize: 11, color: "var(--ink-dim)", lineHeight: 1.6 }}>
+                  Yang bisa dibalik penuh: string terenkripsi (3), angka terpecah (4), dummy code (4), anti-tamper (5), control-flow flattening (6).
+                  <br />
+                  Yang TIDAK bisa dibalik — hilang permanen saat obfuscate: komentar &amp; indentasi asli (1), nama variabel asli (2). Untuk itu kode hanya dirapikan dan nama variabel diberi label generik.
+                </p>
+                {notes.length > 0 && (
+                  <div style={{ marginTop: 14, borderTop: "1px solid var(--edge)", paddingTop: 12 }}>
+                    <span style={{ fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Hasil analisis:</span>
+                    <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--ink-dim)", lineHeight: 1.7 }}>
+                      {notes.map((n, i) => <li key={i}>{n}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
+            <div style={{ marginTop: 24, display: "flex", justifyContent: "center" }}>
+              <button onClick={handleRun} className="bevel-btn-cyan pulse-cyan" style={{ padding: "14px 44px", fontSize: 14 }}>
+                {mode === "obfuscate" ? "Jalankan Samaran" : "Jalankan Unobfuscate"}
+              </button>
+            </div>
+          </React.Fragment>
+        ) : (
+          <div className="bevel-panel" style={{ minHeight: 280, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 32, textAlign: "center" }}>
+            <div style={{ color: "var(--placeholder)" }}><ToolIcon id={activeTool} /></div>
+            <p style={{ fontSize: 14, fontWeight: 500, color: "var(--ink-dim)", margin: 0 }}>{TOOLS.find((t) => t.id === activeTool).name} belum dibangun.</p>
+            <p className="mono" style={{ maxWidth: 280, fontSize: 11, color: "var(--ink-dim)", margin: 0 }}>Slot ini disiapkan di struktur navigasi — kasih tau kalau mau mulai dikerjakan.</p>
+          </div>
+        )}
+      </div>
+
+      {showBuyModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={() => setShowBuyModal(false)}
+        >
+          <div className="bevel-panel" style={{ maxWidth: 420, width: "100%", padding: 20, maxHeight: "85vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: "0 0 4px", fontSize: 16, fontWeight: 600 }}>Beli Akses</h2>
+            <p className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", margin: "0 0 16px" }}>Pilih paket, chat admin buat transfer, lalu masukkan kode lisensi yang dikirim.</p>
+            {Object.entries(TIER_INFO).map(([code, info]) => (
+              <div key={code} className="bevel-panel" style={{ padding: 12, marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div>
+                  <p style={{ margin: 0, fontSize: 13, fontWeight: 500 }}>{info.label}</p>
+                  <p className="mono" style={{ margin: "2px 0 0", fontSize: 11, color: "var(--ink-dim)" }}>{info.price}</p>
+                </div>
+                <a
+                  href={waLink(`Halo, saya mau beli akses: ${info.label} (${info.price})`)}
+                  target="_blank" rel="noopener noreferrer"
+                  className="bevel-btn"
+                  style={{ padding: "8px 14px", fontSize: 12, fontWeight: 600, color: "var(--cyan)", borderColor: "var(--cyan)", textDecoration: "none", flexShrink: 0 }}
+                >
+                  Chat
+                </a>
+              </div>
+            ))}
+            <div style={{ marginTop: 16, borderTop: "1px solid var(--edge)", paddingTop: 16 }}>
+              <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Sudah punya kode lisensi?</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  value={licenseInput} onChange={(e) => setLicenseInput(e.target.value)}
+                  placeholder="SLX-X-XXXXXX-XXXX" className="mono"
+                  style={{ flex: 1, padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12 }}
+                />
+                <button onClick={handleActivateLicense} className="bevel-btn-cyan" style={{ padding: "10px 16px", fontSize: 12, flexShrink: 0 }}>Aktifkan</button>
+              </div>
+            </div>
+            <button onClick={() => setShowBuyModal(false)} className="bevel-btn" style={{ marginTop: 16, width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)" }}>Tutup</button>
+          </div>
+        </div>
+      )}
+
+      {showAdminModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={() => setShowAdminModal(false)}
+        >
+          <div className="bevel-panel" style={{ maxWidth: 380, width: "100%", padding: 20 }} onClick={(e) => e.stopPropagation()}>
+            {!adminUnlocked ? (
+              <React.Fragment>
+                <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Admin</h2>
+                <input
+                  type="password" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  placeholder="Password admin" className="mono"
+                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
+                />
+                <button onClick={handleAdminUnlock} className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12 }}>Masuk</button>
+              </React.Fragment>
+            ) : (
+              <React.Fragment>
+                <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Generator Kode Lisensi</h2>
+                <select
+                  value={adminGenTier} onChange={(e) => setAdminGenTier(e.target.value)} className="mono"
+                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
+                >
+                  {Object.entries(TIER_INFO).map(([code, info]) => <option key={code} value={code}>{info.label} — {info.price}</option>)}
+                </select>
+                <button onClick={handleGenerate} className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12, marginBottom: 10 }}>Generate Kode</button>
+                {adminGenCode && (
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input readOnly value={adminGenCode} className="mono" style={{ flex: 1, padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--cyan)", fontSize: 12 }} />
+                    <button onClick={() => { navigator.clipboard.writeText(adminGenCode); fireToast("Kode disalin."); }} className="bevel-btn" style={{ padding: "10px 14px", fontSize: 12, flexShrink: 0 }}>Salin</button>
+                  </div>
+                )}
+              </React.Fragment>
+            )}
+            <button onClick={() => setShowAdminModal(false)} className="bevel-btn" style={{ marginTop: 16, width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)" }}>Tutup</button>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        @media (min-width: 768px) {
+          .io-grid { grid-template-columns: 1fr 1fr !important; }
+        }
+      `}</style>
+    </main>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+
+</script>
+</body>
+</html>
