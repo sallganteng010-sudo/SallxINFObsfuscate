@@ -126,7 +126,16 @@ function tokenizeLua(src) {
       tokens.push({ type: "string", value: src.slice(i, j) }); i = j; continue;
     }
     if (/[0-9]/.test(c)) {
-      let j = i; while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) j++;
+      let j = i; let isHex = false;
+      while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) { if (src[j] === "x" || src[j] === "X") isHex = true; j++; }
+      // Handle a signed decimal exponent (1e-5, 2E+3, 1.5e+10, ...): the loop
+      // above already consumed the "e"/"E" itself (it's in the a-f range),
+      // so if it stopped right at a +/- followed by a digit, swallow the
+      // sign and the rest of the exponent's digits too. Skipped for hex
+      // literals (0x...), where "e" is just a hex digit, not an exponent.
+      if (!isHex && j > i && /[eE]/.test(src[j - 1]) && (src[j] === "+" || src[j] === "-") && /[0-9]/.test(src[j + 1])) {
+        j++; while (j < n && /[0-9]/.test(src[j])) j++;
+      }
       tokens.push({ type: "number", value: src.slice(i, j) }); i = j; continue;
     }
     if (/[A-Za-z_]/.test(c)) {
@@ -193,11 +202,11 @@ function collectRenameCandidates(tokens) {
 
 function isTableKeyPosition(tokens, idx) {
   let p = idx - 1;
-  while (tokens[p] && tokens[p].type === "whitespace") p--;
-  const prevIsOpenBraceOrComma = tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "{" || tokens[p].value === ",");
+  while (tokens[p] && (tokens[p].type === "whitespace" || tokens[p].type === "newline" || tokens[p].type === "comment")) p--;
+  const prevIsOpenBraceOrComma = tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "{" || tokens[p].value === "," || tokens[p].value === ";");
   if (!prevIsOpenBraceOrComma) return false;
   let f = idx + 1;
-  while (tokens[f] && tokens[f].type === "whitespace") f++;
+  while (tokens[f] && (tokens[f].type === "whitespace" || tokens[f].type === "newline" || tokens[f].type === "comment")) f++;
   return !!(tokens[f] && tokens[f].type === "symbol" && tokens[f].value === "=");
 }
 
