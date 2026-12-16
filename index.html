@@ -1043,6 +1043,63 @@ async function getDownloadsNamespace() {
   try { return await window.claude.use("downloads"); } catch (e) { return null; }
 }
 
+function SallSelect({ value, onChange, options, style, amber }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const accent = amber ? "var(--amber)" : "var(--cyan)";
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDocClick); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  const current = options.find((o) => o.value === value);
+
+  return (
+    <div ref={rootRef} style={{ position: "relative", ...style }}>
+      <button
+        type="button" onClick={() => setOpen((v) => !v)} className="mono"
+        style={{
+          width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)",
+          borderRadius: 8, color: "var(--ink)", fontSize: 12, textAlign: "left", display: "flex",
+          alignItems: "center", justifyContent: "space-between", gap: 8, cursor: "pointer"
+        }}
+      >
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current ? current.label : ""}</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform .15s ease" }}>
+          <path d="M6 9l6 6 6-6" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          className="bevel-panel"
+          style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 50, padding: 6, maxHeight: 260, overflowY: "auto" }}
+        >
+          {options.map((o) => (
+            <div
+              key={o.value}
+              onClick={() => { onChange(o.value); setOpen(false); }}
+              className="mono"
+              style={{
+                padding: "9px 10px", borderRadius: 6, fontSize: 12, cursor: "pointer",
+                color: o.value === value ? accent : "var(--ink)",
+                background: o.value === value ? "color-mix(in srgb, " + accent + " 14%, transparent)" : "transparent"
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {o.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [activeTool, setActiveTool] = useState("obfuscator");
   const [mode, setMode] = useState("obfuscate"); // "obfuscate" | "unobfuscate"
@@ -1594,12 +1651,11 @@ function App() {
                       placeholder="Email user" type="email" className="mono"
                       style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 8 }}
                     />
-                    <select
-                      value={ownerTargetTier} onChange={(e) => setOwnerTargetTier(e.target.value)} className="mono"
-                      style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 8 }}
-                    >
-                      {Object.entries(TIER_INFO).map(([code, info]) => <option key={code} value={code}>{info.label}</option>)}
-                    </select>
+                    <SallSelect
+                      value={ownerTargetTier} onChange={setOwnerTargetTier} amber
+                      options={Object.entries(TIER_INFO).map(([code, info]) => ({ value: code, label: info.label }))}
+                      style={{ marginBottom: 8 }}
+                    />
                     <button
                       onClick={handleOwnerGrant} disabled={ownerBusy} className="bevel-btn"
                       style={{ width: "100%", padding: 10, fontSize: 12, color: "var(--amber)", borderColor: "var(--amber)" }}
@@ -1637,12 +1693,11 @@ function App() {
             ) : (
               <React.Fragment>
                 <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Generator Kode Lisensi</h2>
-                <select
-                  value={adminGenTier} onChange={(e) => setAdminGenTier(e.target.value)} className="mono"
-                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
-                >
-                  {Object.entries(TIER_INFO).map(([code, info]) => <option key={code} value={code}>{info.label} — {info.price}</option>)}
-                </select>
+                <SallSelect
+                  value={adminGenTier} onChange={setAdminGenTier}
+                  options={Object.entries(TIER_INFO).map(([code, info]) => ({ value: code, label: info.label + " — " + info.price }))}
+                  style={{ marginBottom: 10 }}
+                />
                 <button onClick={handleGenerate} className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12, marginBottom: 10 }}>Generate Kode</button>
                 {adminGenCode && (
                   <div style={{ display: "flex", gap: 8 }}>
