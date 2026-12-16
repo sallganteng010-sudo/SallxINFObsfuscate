@@ -173,8 +173,21 @@ function tokenizeLua(src) {
       tokens.push({ type: "string", value: src.slice(i, j) }); i = j; continue;
     }
     if (/[0-9]/.test(c)) {
-      let j = i; let isHex = false;
-      while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) { if (src[j] === "x" || src[j] === "X") isHex = true; j++; }
+      let j = i; let isHex = false; let dotCount = 0;
+      while (j < n && /[0-9a-fA-FxX.]/.test(src[j])) {
+        if (src[j] === "x" || src[j] === "X") isHex = true;
+        if (src[j] === ".") {
+          // Jangan telan titik kedua (angka Lua cuma boleh 1 titik desimal),
+          // dan jangan telan titik yang sebenarnya awal operator ".." (concat)
+          // — supaya "5..x" tanpa spasi tidak ikut tertelan jadi token angka
+          // rusak seperti "5..". (Lua asli tetap mewajibkan spasi di sini,
+          // tapi tokenizer kita jadi lebih toleran: angkanya berhenti di
+          // tempat yang benar dan ".." tetap jadi operator terpisah.)
+          if (dotCount >= 1 || src[j + 1] === ".") break;
+          dotCount++;
+        }
+        j++;
+      }
       if (!isHex && j > i && /[eE]/.test(src[j - 1]) && (src[j] === "+" || src[j] === "-") && /[0-9]/.test(src[j + 1])) {
         j++; while (j < n && /[0-9]/.test(src[j])) j++;
       }
@@ -203,43 +216,6 @@ function stripCommentsAndWhitespace(tokens) {
     lastWasNewline = false; out.push(t);
   }
   return out;
-}
-
-function collectRenameCandidates(tokens) {
-  const candidates = new Set();
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t.type !== "keyword") continue;
-    if (t.value === "local") {
-      let j = i + 1;
-      while (tokens[j] && tokens[j].type === "whitespace") j++;
-      if (tokens[j] && tokens[j].type === "keyword" && tokens[j].value === "function") continue;
-      while (tokens[j]) {
-        if (tokens[j].type === "identifier") { candidates.add(tokens[j].value); j++; }
-        else if (tokens[j].type === "whitespace" || (tokens[j].type === "symbol" && tokens[j].value === ",")) { j++; }
-        else break;
-      }
-    }
-    if (t.value === "function") {
-      let j = i + 1, guard = 0;
-      while (tokens[j] && !(tokens[j].type === "symbol" && tokens[j].value === "(") && guard < 50) { j++; guard++; }
-      if (tokens[j] && tokens[j].type === "symbol" && tokens[j].value === "(") {
-        j++;
-        while (tokens[j] && !(tokens[j].type === "symbol" && tokens[j].value === ")")) {
-          if (tokens[j].type === "identifier") candidates.add(tokens[j].value);
-          j++;
-        }
-      }
-    }
-    if (t.value === "for") {
-      let j = i + 1;
-      while (tokens[j] && !(tokens[j].type === "keyword" && (tokens[j].value === "in" || tokens[j].value === "do")) && !(tokens[j].type === "symbol" && tokens[j].value === "=")) {
-        if (tokens[j].type === "identifier") candidates.add(tokens[j].value);
-        j++;
-      }
-    }
-  }
-  return candidates;
 }
 
 function computeEnclosingBrackets(tokens) {
@@ -431,6 +407,334 @@ function parseFunctionBlock(tokens, start, localPrefix) {
   const parsed = parseItems(tokens, i, ["end"]);
   const footer = [tokens[parsed.next]];
   return { item: { kind: "simpleblock", keyword: "function", header, body: parsed.items, footer }, next: parsed.next + 1 };
+}
+
+// ===================== PARSER BLOK KHUSUS RENAME (SCOPE-AWARE) =====================
+// Mirip parseItems/parseSimpleBlock/parseIfBlock/parseFunctionBlock di atas (yang
+// dipakai untuk flatten level 6), tapi dengan satu perbedaan penting: keyword
+// "function" di sini dideteksi di KEDALAMAN KURUNG BERAPA PUN, bukan cuma saat
+// depth === 0. Alasannya, "function(...)...end" adalah EKSPRESI di Lua (bisa
+// nongol di dalam argumen pemanggilan fungsi, table constructor, dll — misalnya
+// `obj:Connect(function(p) local x = 1 end)`), beda dari do/while/for/repeat/if
+// yang cuma sah di posisi statement (depth 0). Tree terpisah ini dipakai murni
+// untuk resolusi scope saat rename (level 2) dan tidak menyentuh tree yang dipakai
+// flattenItems (level 6).
+function parseItemsScoped(tokens, start, stopWords) {
+  const items = []; let run = []; let i = start; let depth = 0;
+  const flushRun = () => { if (run.length > 0) { items.push({ kind: "tokens", tokens: run }); run = []; } };
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === "keyword" && stopWords.includes(t.value) && depth === 0) break;
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) { depth++; run.push(t); i++; continue; }
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) { depth = Math.max(0, depth - 1); run.push(t); i++; continue; }
+    if (depth === 0 && t.type === "keyword" && (t.value === "while" || t.value === "for")) {
+      flushRun(); const parsed = parseSimpleBlockScoped(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "do") {
+      flushRun(); const parsed = parseSimpleBlockScoped(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "repeat") {
+      flushRun(); const parsed = parseRepeatScoped(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "if") {
+      flushRun(); const parsed = parseIfBlockScoped(tokens, i); items.push(parsed.item); i = parsed.next; continue;
+    }
+    if (depth === 0 && t.type === "keyword" && t.value === "local") {
+      let p = i + 1;
+      while (tokens[p] && tokens[p].type === "whitespace") p++;
+      if (tokens[p] && tokens[p].type === "keyword" && tokens[p].value === "function") {
+        flushRun(); const parsed = parseFunctionBlockScoped(tokens, p, tokens.slice(i, p)); items.push(parsed.item); i = parsed.next; continue;
+      }
+    }
+    if (t.type === "keyword" && t.value === "function") {
+      // Boleh di kedalaman kurung berapa pun (lihat catatan di atas).
+      flushRun(); const parsed = parseFunctionBlockScoped(tokens, i, []); items.push(parsed.item); i = parsed.next; continue;
+    }
+    run.push(t); i++;
+  }
+  flushRun();
+  return { items, next: i };
+}
+
+function parseSimpleBlockScoped(tokens, start) {
+  const kw = tokens[start].value;
+  if (kw === "do") {
+    const header = [tokens[start]];
+    const parsed = parseItemsScoped(tokens, start + 1, ["end"]);
+    const footer = [tokens[parsed.next]];
+    return { item: { kind: "simpleblock", keyword: "do", header, body: parsed.items, footer }, next: parsed.next + 1 };
+  }
+  // while / for
+  let i = start; const header = []; let depth = 0;
+  while (i < tokens.length) {
+    const t = tokens[i]; header.push(t);
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[")) depth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]")) depth = Math.max(0, depth - 1);
+    if (depth === 0 && t.type === "keyword" && t.value === "do") { i++; break; }
+    i++;
+  }
+  const parsed = parseItemsScoped(tokens, i, ["end"]);
+  const footer = [tokens[parsed.next]];
+  return { item: { kind: "simpleblock", keyword: kw, header, body: parsed.items, footer }, next: parsed.next + 1 };
+}
+
+function parseRepeatScoped(tokens, start) {
+  // "repeat" lalu body (yang sekarang betul-betul diparse jadi item, termasuk
+  // if/do/for/while/function/repeat bersarang di dalamnya) berhenti pas nemu
+  // "until" yang jadi pasangannya — nested repeat lain otomatis sudah "dimakan"
+  // habis oleh rekursi parseItemsScoped -> parseRepeatScoped sebelum sampai sini.
+  const parsedBody = parseItemsScoped(tokens, start + 1, ["until"]);
+  let j = parsedBody.next + 1, exprDepth = 0;
+  while (j < tokens.length) {
+    const t = tokens[j];
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) exprDepth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) exprDepth = Math.max(0, exprDepth - 1);
+    if (exprDepth === 0 && t.type === "newline") break;
+    j++;
+  }
+  const untilExpr = tokens.slice(parsedBody.next + 1, j);
+  return { item: { kind: "repeatscoped", body: parsedBody.items, untilExpr }, next: j };
+}
+
+function parseIfBlockScoped(tokens, start) {
+  const branches = []; let i = start;
+  while (true) {
+    const header = []; let depth = 0;
+    while (i < tokens.length) {
+      const t = tokens[i]; header.push(t);
+      if (t.type === "symbol" && (t.value === "(" || t.value === "[")) depth++;
+      if (t.type === "symbol" && (t.value === ")" || t.value === "]")) depth = Math.max(0, depth - 1);
+      if (depth === 0 && t.type === "keyword" && t.value === "then") { i++; break; }
+      i++;
+    }
+    const parsed = parseItemsScoped(tokens, i, ["elseif", "else", "end"]);
+    branches.push({ header, body: parsed.items }); i = parsed.next;
+    const nextTok = tokens[i];
+    if (nextTok && nextTok.type === "keyword" && nextTok.value === "elseif") continue;
+    if (nextTok && nextTok.type === "keyword" && nextTok.value === "else") {
+      const parsedElse = parseItemsScoped(tokens, i + 1, ["end"]);
+      branches.push({ header: [nextTok], body: parsedElse.items }); i = parsedElse.next;
+    }
+    break;
+  }
+  const footer = [tokens[i]];
+  return { item: { kind: "if", branches, footer }, next: i + 1 };
+}
+
+function parseFunctionBlockScoped(tokens, start, localPrefix) {
+  let i = start; const header = [...localPrefix]; let depth = 0;
+  while (i < tokens.length) {
+    const t = tokens[i]; header.push(t);
+    if (t.type === "symbol" && t.value === "(") depth++;
+    if (t.type === "symbol" && t.value === ")") { depth--; if (depth === 0) { i++; break; } }
+    i++;
+  }
+  const parsed = parseItemsScoped(tokens, i, ["end"]);
+  const footer = [tokens[parsed.next]];
+  return { item: { kind: "simpleblock", keyword: "function", header, body: parsed.items, footer }, next: parsed.next + 1 };
+}
+
+function splitStatementsForRename(tokensRun) {
+  // Mirip splitRunByNewline, tapi JUGA memecah statement di keyword "local",
+  // "return", "break", "goto" meski tidak ada newline di antaranya — supaya
+  // kode satu baris seperti "local sum = a + b return sum" (umum di fungsi
+  // anonim pendek) tidak salah dianggap satu statement besar.
+  const pieces = []; let current = []; let depth = 0;
+  const hasRealToken = (arr) => arr.some((tk) => tk.type !== "whitespace" && tk.type !== "newline");
+  for (let idx = 0; idx < tokensRun.length; idx++) {
+    const t = tokensRun[idx];
+    if (depth === 0 && hasRealToken(current) && t.type === "keyword" && ["local", "return", "break", "goto"].includes(t.value)) {
+      pieces.push(current); current = [];
+    }
+    current.push(t);
+    if (t.type === "symbol" && (t.value === "(" || t.value === "[" || t.value === "{")) depth++;
+    if (t.type === "symbol" && (t.value === ")" || t.value === "]" || t.value === "}")) depth = Math.max(0, depth - 1);
+    if (depth === 0 && t.type === "symbol" && t.value === ";") { pieces.push(current); current = []; continue; }
+    if (depth === 0 && t.type === "newline") {
+      let p = idx + 1;
+      while (tokensRun[p] && tokensRun[p].type === "whitespace") p++;
+      const nextTok = tokensRun[p];
+      const ambiguousStart = !!nextTok && nextTok.type === "symbol" && (nextTok.value === "(" || nextTok.value === "[");
+      const nextIsContinuation = isLineContinuationOperator(nextTok);
+      let q = current.length - 2;
+      while (q >= 0 && current[q].type === "whitespace") q--;
+      const prevTok = q >= 0 ? current[q] : null;
+      const prevIsTrailingContinuation = isLineContinuationOperator(prevTok);
+      const ambiguous = ambiguousStart || nextIsContinuation || prevIsTrailingContinuation;
+      if (!ambiguous) { pieces.push(current); current = []; }
+    }
+  }
+  if (current.length > 0) pieces.push(current);
+  return pieces.filter((p) => hasRealToken(p));
+}
+
+// Jalan di tree dari parseItemsScoped di atas: tiap blok (function/do/while/for/
+// repeat/tiap cabang if) dapat scope baru sendiri, local/parameter/variabel for
+// didaftarkan ke scope itu dengan nama unik, dan tiap pemakaian identifier
+// di-resolve dari scope terdalam ke terluar. Identifier yang tidak ketemu di
+// manapun (global asli) TIDAK disentuh — jadi global `total` dan `local total`
+// di fungsi lain sekarang pasti dapat nama hasil rename yang beda (atau global-nya
+// sama sekali tidak di-rename), tidak lagi disamakan cuma karena namanya sama.
+function collectScopedRenames(tokens, salt) {
+  const indexOf = new Map();
+  tokens.forEach((t, i) => indexOf.set(t, i));
+  let counter = 0;
+  const freshName = () => `_0x${salt}${(counter++).toString(16)}`;
+  const enclosingBrackets = computeEnclosingBrackets(tokens);
+  const renameAt = new Array(tokens.length);
+
+  const pushScope = (parent) => ({ map: new Map(), parent });
+  const resolve = (scope, name) => {
+    let s = scope;
+    while (s) { if (s.map.has(name)) return s.map.get(name); s = s.parent; }
+    return null;
+  };
+  const declareTok = (scope, tok) => {
+    const nm = freshName();
+    scope.map.set(tok.value, nm);
+    const idx = indexOf.get(tok);
+    if (idx !== undefined) renameAt[idx] = nm;
+    return nm;
+  };
+  const isFieldAccessOrKey = (tok) => {
+    const idx = indexOf.get(tok);
+    if (idx === undefined) return false;
+    let p = idx - 1;
+    while (tokens[p] && tokens[p].type === "whitespace") p--;
+    if (tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "." || tokens[p].value === ":")) return true;
+    if (isTableKeyPosition(tokens, idx, enclosingBrackets)) return true;
+    return false;
+  };
+  const useTok = (tok, scope) => {
+    if (!tok || tok.type !== "identifier") return;
+    if (isFieldAccessOrKey(tok)) return;
+    const r = resolve(scope, tok.value);
+    if (r !== null) {
+      const idx = indexOf.get(tok);
+      if (idx !== undefined) renameAt[idx] = r;
+    }
+  };
+
+  function processStatementPiece(piece, scope) {
+    let i = 0;
+    while (piece[i] && (piece[i].type === "whitespace" || piece[i].type === "newline")) i++;
+    if (piece[i] && piece[i].type === "keyword" && piece[i].value === "local") {
+      let j = i + 1; const names = [];
+      while (piece[j]) {
+        if (piece[j].type === "identifier") { names.push(piece[j]); j++; continue; }
+        if (piece[j].type === "whitespace" || (piece[j].type === "symbol" && piece[j].value === ",")) { j++; continue; }
+        break;
+      }
+      // Lewati atribut Lua 5.4 seperti <const>/<close> kalau ada, jangan sampai
+      // dianggap bagian dari nama variabel.
+      while (piece[j] && piece[j].type === "symbol" && piece[j].value === "<") {
+        while (piece[j] && !(piece[j].type === "symbol" && piece[j].value === ">")) j++;
+        if (piece[j]) j++;
+        while (piece[j] && piece[j].type === "whitespace") j++;
+        if (piece[j] && piece[j].type === "symbol" && piece[j].value === ",") {
+          j++;
+          while (piece[j] && piece[j].type === "whitespace") j++;
+          if (piece[j] && piece[j].type === "identifier") { names.push(piece[j]); j++; }
+        }
+      }
+      // Sisi kanan "=" (kalau ada) diproses pakai scope LAMA dulu (jadi
+      // "local x = x" ruas kanannya tetap merujuk x di scope luar), baru
+      // setelah itu nama barunya didaftarkan ke scope saat ini.
+      for (let k = j; k < piece.length; k++) useTok(piece[k], scope);
+      names.forEach((nameTok) => declareTok(scope, nameTok));
+      return;
+    }
+    for (const t of piece) useTok(t, scope);
+  }
+
+  function processRun(item, scope) {
+    const pieces = splitStatementsForRename(item.tokens);
+    for (const piece of pieces) processStatementPiece(piece, scope);
+  }
+
+  function processFunctionBlock(item, scope) {
+    const header = item.header;
+    let k = 0;
+    let isLocal = false;
+    if (header[k] && header[k].type === "keyword" && header[k].value === "local") {
+      isLocal = true; k++;
+      while (header[k] && header[k].type === "whitespace") k++;
+    }
+    if (header[k] && header[k].type === "keyword" && header[k].value === "function") k++;
+    while (header[k] && header[k].type === "whitespace") k++;
+    let firstNameTok = null;
+    while (header[k] && !(header[k].type === "symbol" && header[k].value === "(")) {
+      if (header[k].type === "identifier" && firstNameTok === null) firstNameTok = header[k];
+      k++;
+    }
+    if (isLocal && firstNameTok) declareTok(scope, firstNameTok); // visible di body-nya sendiri (rekursi)
+    else if (firstNameTok) useTok(firstNameTok, scope);
+    // header[k] sekarang "(" — kumpulkan parameter
+    let p = k + 1; const paramToks = []; let depth = 0;
+    while (header[p]) {
+      const t = header[p];
+      if (t.type === "symbol" && t.value === "(") { depth++; p++; continue; }
+      if (t.type === "symbol" && t.value === ")") { if (depth === 0) { p++; break; } depth--; p++; continue; }
+      if (depth === 0 && t.type === "identifier") paramToks.push(t);
+      p++;
+    }
+    const fnScope = pushScope(scope);
+    paramToks.forEach((pt) => declareTok(fnScope, pt));
+    processItems(item.body, fnScope);
+  }
+
+  function processSimpleBlock(item, scope) {
+    if (item.keyword === "do") { processItems(item.body, pushScope(scope)); return; }
+    if (item.keyword === "function") { processFunctionBlock(item, scope); return; }
+    if (item.keyword === "while") {
+      for (const t of item.header) useTok(t, scope);
+      processItems(item.body, pushScope(scope));
+      return;
+    }
+    if (item.keyword === "for") {
+      const header = item.header;
+      let k = 1; // lewati keyword "for"
+      const nameToks = []; let depth = 0;
+      while (header[k]) {
+        const t = header[k];
+        if (t.type === "symbol" && (t.value === "(" || t.value === "[")) depth++;
+        if (t.type === "symbol" && (t.value === ")" || t.value === "]")) depth = Math.max(0, depth - 1);
+        if (depth === 0 && t.type === "keyword" && t.value === "in") break;
+        if (depth === 0 && t.type === "symbol" && t.value === "=") break;
+        if (depth === 0 && t.type === "identifier") nameToks.push(t);
+        k++;
+      }
+      for (let m = k; m < header.length; m++) useTok(header[m], scope); // ekspresi range/iterator pakai scope luar
+      const childScope = pushScope(scope);
+      nameToks.forEach((nt) => declareTok(childScope, nt));
+      processItems(item.body, childScope);
+      return;
+    }
+  }
+
+  function processItems(items, scope) {
+    for (const item of items) {
+      if (item.kind === "tokens") { processRun(item, scope); continue; }
+      if (item.kind === "repeatscoped") {
+        const childScope = pushScope(scope);
+        processItems(item.body, childScope);
+        for (const t of item.untilExpr) useTok(t, childScope); // until di Lua lihat local di body-nya
+        continue;
+      }
+      if (item.kind === "if") {
+        for (const br of item.branches) {
+          for (const t of br.header) useTok(t, scope);
+          processItems(br.body, pushScope(scope));
+        }
+        continue;
+      }
+      if (item.kind === "simpleblock") { processSimpleBlock(item, scope); continue; }
+    }
+  }
+
+  const tree = parseItemsScoped(tokens, 0, []).items;
+  processItems(tree, pushScope(null));
+  return renameAt;
 }
 
 function containsDirectBreakOrGoto(items) {
@@ -664,20 +968,8 @@ function obfuscateLua(code, level) {
   if (level >= 1) tokens = stripCommentsAndWhitespace(tokens);
 
   if (level >= 2) {
-    const candidates = collectRenameCandidates(tokens);
-    const nameMap = {}; let counter = 0;
-    candidates.forEach((name) => { nameMap[name] = `_0x${salt}${(counter++).toString(16)}`; });
-    const enclosingBrackets = computeEnclosingBrackets(tokens);
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      if (t.type === "identifier" && nameMap[t.value] !== undefined) {
-        let p = i - 1;
-        while (tokens[p] && tokens[p].type === "whitespace") p--;
-        if (tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "." || tokens[p].value === ":")) continue;
-        if (isTableKeyPosition(tokens, i, enclosingBrackets)) continue;
-        tokens[i] = { type: t.type, value: nameMap[t.value] };
-      }
-    }
+    const renameAt = collectScopedRenames(tokens, salt);
+    tokens = tokens.map((t, i) => (renameAt[i] !== undefined ? { type: t.type, value: renameAt[i] } : t));
   }
 
   const rawStrings = [];
@@ -899,9 +1191,14 @@ function decryptStringTable(code) {
   const hexParts = hexBlob.split(",").map((s) => s.trim()).filter(Boolean).map((s) => s.replace(/^"|"$/g, ""));
   const proxyName = m[4];
   const strings = hexParts.map((hex) => {
-    let s = "";
-    for (let i = 0; i < hex.length; i += 2) s += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
-    return s;
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
+    try { return new TextDecoder("utf-8", { fatal: false }).decode(bytes); }
+    catch (e) {
+      // fallback kalau TextDecoder tidak tersedia di browser lama
+      let s = ""; for (let k = 0; k < bytes.length; k++) s += String.fromCharCode(bytes[k]);
+      return s;
+    }
   });
   let rest = code.slice(0, m.index) + code.slice(m.index + m[0].length);
   const usageRe = new RegExp(proxyName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\((\\d+)\\)", "g");
@@ -1652,51 +1949,4 @@ function App() {
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
           onClick={() => setShowAdminModal(false)}
         >
-          <div className="bevel-panel" style={{ maxWidth: 380, width: "100%", padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            {!adminUnlocked ? (
-              <React.Fragment>
-                <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Admin</h2>
-                <input
-                  type="password" value={adminPasswordInput} onChange={(e) => setAdminPasswordInput(e.target.value)}
-                  placeholder="Password admin" className="mono"
-                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
-                />
-                <button onClick={handleAdminUnlock} className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12 }}>Masuk</button>
-              </React.Fragment>
-            ) : (
-              <React.Fragment>
-                <h2 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600 }}>Generator Kode Lisensi</h2>
-                <SallSelect
-                  value={adminGenTier} onChange={setAdminGenTier}
-                  options={Object.entries(TIER_INFO).map(([code, info]) => ({ value: code, label: info.label + " — " + info.price }))}
-                  style={{ marginBottom: 10 }}
-                />
-                <button onClick={handleGenerate} className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12, marginBottom: 10 }}>Generate Kode</button>
-                {adminGenCode && (
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <input readOnly value={adminGenCode} className="mono" style={{ flex: 1, padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--cyan)", fontSize: 12 }} />
-                    <button onClick={() => { navigator.clipboard.writeText(adminGenCode); fireToast("Kode disalin."); }} className="bevel-btn" style={{ padding: "10px 14px", fontSize: 12, flexShrink: 0 }}>Salin</button>
-                  </div>
-                )}
-              </React.Fragment>
-            )}
-            <button onClick={() => setShowAdminModal(false)} className="bevel-btn" style={{ marginTop: 16, width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)" }}>Tutup</button>
-          </div>
-        </div>
-      )}
-
-      <style>{`
-        @media (min-width: 768px) {
-          .io-grid { grid-template-columns: 1fr 1fr !important; }
-        }
-      `}</style>
-    </main>
-  );
-}
-
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<App />);
-
-</script>
-</body>
-</html>
+          
