@@ -63,9 +63,41 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
 
 <script type="text/babel" data-presets="react">
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
+
+// ===================== FIREBASE (LOGIN + SYNC) =====================
+const firebaseConfig = {
+  apiKey: "AIzaSyDX6s61Gqq0jvjHN-SassVmBrw-bbWCOaw",
+  authDomain: "sallxinf-obfuscate.firebaseapp.com",
+  projectId: "sallxinf-obfuscate",
+  storageBucket: "sallxinf-obfuscate.firebasestorage.app",
+  messagingSenderId: "989419520516",
+  appId: "1:989419520516:web:36d29b808d6cbdbb1d6b51"
+};
+firebase.initializeApp(firebaseConfig);
+const fbAuth = firebase.auth();
+const fbDb = firebase.firestore();
+
+function authErrorMessage(e) {
+  const code = e && e.code;
+  const map = {
+    "auth/email-already-in-use": "Email sudah terdaftar. Coba menu Masuk.",
+    "auth/invalid-email": "Format email tidak valid.",
+    "auth/weak-password": "Password terlalu lemah (minimal 6 karakter).",
+    "auth/missing-password": "Password belum diisi.",
+    "auth/user-not-found": "Email belum terdaftar. Coba menu Daftar.",
+    "auth/wrong-password": "Password salah.",
+    "auth/invalid-credential": "Email atau password salah.",
+    "auth/too-many-requests": "Terlalu banyak percobaan gagal. Coba lagi beberapa menit lagi.",
+    "auth/network-request-failed": "Gagal konek ke server. Cek koneksi internet."
+  };
+  return map[code] || "Terjadi kesalahan. Coba lagi.";
+}
 
 // ===================== ENGINE OBFUSCATE LUA =====================
 
@@ -195,14 +227,37 @@ function collectRenameCandidates(tokens) {
   return candidates;
 }
 
-function isTableKeyPosition(tokens, idx) {
+function computeEnclosingBrackets(tokens) {
+  // Untuk tiap indeks token, catat jenis kurung pembuka ("{" / "(" / "[")
+  // yang paling dekat dan belum tertutup di titik itu (atau null bila di
+  // level paling luar). Dihitung sekali per obfuscate (bukan per token
+  // yang diperiksa) supaya tetap cepat untuk skrip besar.
+  const result = new Array(tokens.length);
+  const stack = [];
+  for (let i = 0; i < tokens.length; i++) {
+    result[i] = stack.length > 0 ? stack[stack.length - 1] : null;
+    const t = tokens[i];
+    if (t.type === "symbol") {
+      if (t.value === "{" || t.value === "(" || t.value === "[") stack.push(t.value);
+      else if (t.value === "}" || t.value === ")" || t.value === "]") stack.pop();
+    }
+  }
+  return result;
+}
+
+function isTableKeyPosition(tokens, idx, enclosingBrackets) {
   let p = idx - 1;
   while (tokens[p] && (tokens[p].type === "whitespace" || tokens[p].type === "newline" || tokens[p].type === "comment")) p--;
   const prevIsOpenBraceOrComma = tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "{" || tokens[p].value === "," || tokens[p].value === ";");
   if (!prevIsOpenBraceOrComma) return false;
   let f = idx + 1;
   while (tokens[f] && (tokens[f].type === "whitespace" || tokens[f].type === "newline" || tokens[f].type === "comment")) f++;
-  return !!(tokens[f] && tokens[f].type === "symbol" && tokens[f].value === "=");
+  if (!(tokens[f] && tokens[f].type === "symbol" && tokens[f].value === "=")) return false;
+  // Didahului koma/'{' dan diikuti '=' saja tidak cukup — pola yang sama
+  // persis muncul pada daftar deklarasi seperti "local a, b = ...". Baru
+  // dianggap key tabel kalau posisi ini memang berada langsung di dalam
+  // konstruktor '{ }' terdekat yang masih terbuka.
+  return enclosingBrackets[idx] === "{";
 }
 
 function unescapeLuaString(raw) {
@@ -266,7 +321,7 @@ function parseItems(tokens, start, stopWords) {
       let p = i + 1;
       while (tokens[p] && tokens[p].type === "whitespace") p++;
       if (tokens[p] && tokens[p].type === "keyword" && tokens[p].value === "function") {
-        flushRun(); const parsed = parseFunctionBlock(tokens, p, [t]); items.push(parsed.item); i = parsed.next; continue;
+        flushRun(); const parsed = parseFunctionBlock(tokens, p, tokens.slice(i, p)); items.push(parsed.item); i = parsed.next; continue;
       }
     }
     run.push(t); i++;
@@ -368,6 +423,18 @@ function containsDirectBreakOrGoto(items) {
   return false;
 }
 
+function isLineContinuationOperator(t) {
+  // Token yang menandakan baris ini masih bagian dari satu ekspresi yang
+  // sama dengan baris sebelum/sesudahnya (operator biner, koma, '=',
+  // keyword "and"/"or") — bukan awal statement baru. Dipakai untuk
+  // memeriksa baik token terakhir sebelum newline maupun token pertama
+  // setelah newline.
+  if (!t) return false;
+  if (t.type === "keyword" && (t.value === "and" || t.value === "or")) return true;
+  if (t.type === "symbol" && ["+", "-", "*", "/", "%", "^", "..", "==", "~=", "<=", ">=", "<", ">", ",", "=", ".", ":"].includes(t.value)) return true;
+  return false;
+}
+
 function splitRunByNewline(tokensRun) {
   const pieces = []; let current = []; let depth = 0;
   for (let idx = 0; idx < tokensRun.length; idx++) {
@@ -378,7 +445,13 @@ function splitRunByNewline(tokensRun) {
       let p = idx + 1;
       while (tokensRun[p] && tokensRun[p].type === "whitespace") p++;
       const nextTok = tokensRun[p];
-      const ambiguous = !!nextTok && nextTok.type === "symbol" && (nextTok.value === "(" || nextTok.value === "[");
+      const ambiguousStart = !!nextTok && nextTok.type === "symbol" && (nextTok.value === "(" || nextTok.value === "[");
+      const nextIsContinuation = isLineContinuationOperator(nextTok);
+      let q = current.length - 2; // lewati token newline itu sendiri
+      while (q >= 0 && current[q].type === "whitespace") q--;
+      const prevTok = q >= 0 ? current[q] : null;
+      const prevIsTrailingContinuation = isLineContinuationOperator(prevTok);
+      const ambiguous = ambiguousStart || nextIsContinuation || prevIsTrailingContinuation;
       if (!ambiguous) { pieces.push(current); current = []; }
     }
   }
@@ -419,7 +492,7 @@ function groupIntoUnits(items) {
     if (item.kind === "simpleblock" && item.keyword === "function") {
       const standalone = pendingEndsCleanly;
       if (standalone) { closeUnit(); pending.push(item); closeUnit(); }
-      else { pending.push(item); pendingEndsCleanly = false; }
+      else { pending.push(item); closeUnit(); }
       continue;
     }
   }
@@ -570,13 +643,14 @@ function obfuscateLua(code, level) {
     const candidates = collectRenameCandidates(tokens);
     const nameMap = {}; let counter = 0;
     candidates.forEach((name) => { nameMap[name] = `_0x${salt}${(counter++).toString(16)}`; });
+    const enclosingBrackets = computeEnclosingBrackets(tokens);
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
       if (t.type === "identifier" && nameMap[t.value] !== undefined) {
         let p = i - 1;
         while (tokens[p] && tokens[p].type === "whitespace") p--;
         if (tokens[p] && tokens[p].type === "symbol" && (tokens[p].value === "." || tokens[p].value === ":")) continue;
-        if (isTableKeyPosition(tokens, i)) continue;
+        if (isTableKeyPosition(tokens, i, enclosingBrackets)) continue;
         tokens[i] = { type: t.type, value: nameMap[t.value] };
       }
     }
@@ -749,6 +823,19 @@ function obfStatusText(state) {
 function unobfStatusText(state) {
   if (state.unobfSub && state.unobfSub.expiry > Date.now()) return `Aktif s/d ${formatExpiry(state.unobfSub.expiry)}`;
   return "Terkunci";
+}
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem("sallx_profile");
+    if (!raw) return { displayName: "", lastLevel: 1, lastSimplify: true };
+    const parsed = JSON.parse(raw);
+    return { displayName: "", lastLevel: 1, lastSimplify: true, ...parsed };
+  } catch (e) { return { displayName: "", lastLevel: 1, lastSimplify: true }; }
+}
+
+function saveProfile(profile) {
+  try { localStorage.setItem("sallx_profile", JSON.stringify(profile)); } catch (e) {}
 }
 
 const WA_NUMBER = "6281362616343";
@@ -961,8 +1048,10 @@ function App() {
   const [mode, setMode] = useState("obfuscate"); // "obfuscate" | "unobfuscate"
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
-  const [level, setLevel] = useState(1);
-  const [simplifyNames, setSimplifyNames] = useState(true);
+  const [level, setLevel] = useState(() => loadProfile().lastLevel || 1);
+  const [simplifyNames, setSimplifyNames] = useState(() => loadProfile().lastSimplify !== false);
+  const [profileName, setProfileName] = useState(() => loadProfile().displayName || "");
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [notes, setNotes] = useState([]);
   const [showToast, setShowToast] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -974,23 +1063,105 @@ function App() {
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [adminGenTier, setAdminGenTier] = useState("A");
   const [adminGenCode, setAdminGenCode] = useState("");
+  const fileInputRef = useRef(null);
 
-  const unlockedObfLevels = getUnlockedObfLevels(licenseState);
+  const [fbUser, setFbUser] = useState(null);
+  const [userDoc, setUserDoc] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authName, setAuthName] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [ownerTargetEmail, setOwnerTargetEmail] = useState("");
+  const [ownerTargetTier, setOwnerTargetTier] = useState("A");
+  const [ownerBusy, setOwnerBusy] = useState(false);
+
+  const effectiveLicenseState = (fbUser && userDoc) ? userDoc : licenseState;
+  const unlockedObfLevels = getUnlockedObfLevels(effectiveLicenseState);
   const obfUnlockedSet = new Set(unlockedObfLevels);
-  const unobfUnlocked = isUnobfUnlocked(licenseState);
+  const unobfUnlocked = isUnobfUnlocked(effectiveLicenseState);
 
   const fireToast = (msg) => { setToastMsg(msg); setShowToast(true); };
 
-  const handleActivateLicense = () => {
+  const handleActivateLicense = async () => {
     if (!licenseInput.trim()) return fireToast("Masukkan kode lisensi dulu.");
     const result = validateLicense(licenseInput);
     if (!result.valid) return fireToast("Kode lisensi tidak valid.");
+    if (fbUser) {
+      try {
+        const current = userDoc || { obfPermanent: false, obfSub: null, unobfSub: null };
+        const next = applyLicense(result.tier, current);
+        await fbDb.collection("users").doc(fbUser.uid).update({
+          obfPermanent: next.obfPermanent, obfSub: next.obfSub, unobfSub: next.unobfSub
+        });
+        setLicenseInput("");
+        setShowBuyModal(false);
+        fireToast(`Berhasil! ${TIER_INFO[result.tier].label} aktif.`);
+      } catch (e) { fireToast("Gagal mengaktifkan kode. Coba lagi."); }
+      return;
+    }
     const next = applyLicense(result.tier, licenseState);
     setLicenseState(next);
     saveLicenseState(next);
     setLicenseInput("");
     setShowBuyModal(false);
     fireToast(`Berhasil! ${TIER_INFO[result.tier].label} aktif.`);
+  };
+
+  const handleRegister = async () => {
+    setAuthError("");
+    if (!authEmail.trim() || !authPassword) { setAuthError("Isi email & password dulu."); return; }
+    setAuthBusy(true);
+    try {
+      const emailNorm = authEmail.trim().toLowerCase();
+      const cred = await fbAuth.createUserWithEmailAndPassword(emailNorm, authPassword);
+      await fbDb.collection("users").doc(cred.user.uid).set({
+        email: emailNorm,
+        displayName: authName.trim() || profileName || "",
+        role: "user",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        obfPermanent: false, obfSub: null, unobfSub: null
+      });
+      if (authName.trim()) setProfileName(authName.trim());
+      setAuthPassword("");
+      fireToast("Akun berhasil dibuat & masuk.");
+    } catch (e) { setAuthError(authErrorMessage(e)); }
+    setAuthBusy(false);
+  };
+
+  const handleLogin = async () => {
+    setAuthError("");
+    if (!authEmail.trim() || !authPassword) { setAuthError("Isi email & password dulu."); return; }
+    setAuthBusy(true);
+    try {
+      await fbAuth.signInWithEmailAndPassword(authEmail.trim().toLowerCase(), authPassword);
+      setAuthPassword("");
+      fireToast("Berhasil masuk.");
+    } catch (e) { setAuthError(authErrorMessage(e)); }
+    setAuthBusy(false);
+  };
+
+  const handleLogout = async () => {
+    try { await fbAuth.signOut(); fireToast("Berhasil keluar."); } catch (e) {}
+  };
+
+  const handleOwnerGrant = async () => {
+    if (!ownerTargetEmail.trim()) return fireToast("Masukkan email user dulu.");
+    setOwnerBusy(true);
+    try {
+      const emailNorm = ownerTargetEmail.trim().toLowerCase();
+      const snap = await fbDb.collection("users").where("email", "==", emailNorm).limit(1).get();
+      if (snap.empty) { fireToast("User dengan email itu tidak ditemukan."); setOwnerBusy(false); return; }
+      const docRef = snap.docs[0].ref;
+      const current = snap.docs[0].data();
+      const next = applyLicense(ownerTargetTier, current);
+      await docRef.update({ obfPermanent: next.obfPermanent, obfSub: next.obfSub, unobfSub: next.unobfSub });
+      fireToast(`Berhasil kasih ${TIER_INFO[ownerTargetTier].label} ke ${emailNorm}.`);
+      setOwnerTargetEmail("");
+    } catch (e) { fireToast("Gagal: " + (e && e.message ? e.message : "cek izin Firestore.")); }
+    setOwnerBusy(false);
   };
 
   const handleAdminUnlock = () => {
@@ -1015,6 +1186,24 @@ function App() {
       setNotes(result.notes);
       fireToast("Selesai mencoba membalikkan kode.");
     }
+  };
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const okExt = /\.(lua|luau|txt)$/i.test(file.name);
+    if (!okExt) { fireToast("File harus .lua, .luau, atau .txt."); e.target.value = ""; return; }
+    if (file.size > 5 * 1024 * 1024) { fireToast("File terlalu besar (maks 5MB)."); e.target.value = ""; return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setInput(String(reader.result || ""));
+      setOutput("");
+      setNotes([]);
+      fireToast(`File "${file.name}" berhasil dimuat.`);
+    };
+    reader.onerror = () => fireToast("Gagal membaca file.");
+    reader.readAsText(file);
+    e.target.value = "";
   };
 
   const handleCopy = async () => {
@@ -1064,6 +1253,28 @@ function App() {
     if (showToast) { const timer = setTimeout(() => setShowToast(false), 2600); return () => clearTimeout(timer); }
   }, [showToast]);
 
+  useEffect(() => {
+    saveProfile({ displayName: profileName, lastLevel: level, lastSimplify: simplifyNames });
+  }, [profileName, level, simplifyNames]);
+
+  useEffect(() => {
+    const unsub = fbAuth.onAuthStateChanged((u) => {
+      setFbUser(u);
+      setAuthLoading(false);
+      if (!u) setUserDoc(null);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!fbUser) { setUserDoc(null); return; }
+    const unsub = fbDb.collection("users").doc(fbUser.uid).onSnapshot(
+      (snap) => setUserDoc(snap.exists ? snap.data() : null),
+      () => {}
+    );
+    return () => unsub();
+  }, [fbUser]);
+
   return (
     <main style={{ position: "relative", minHeight: "100vh" }}>
       <div className="grid-bg" style={{ position: "fixed", inset: 0, pointerEvents: "none", maskImage: "radial-gradient(ellipse at center, black, transparent 75%)", WebkitMaskImage: "radial-gradient(ellipse at center, black, transparent 75%)" }} />
@@ -1106,6 +1317,9 @@ function App() {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={() => setShowBuyModal(true)} className="bevel-btn-cyan" style={{ padding: "8px 16px", fontSize: 12 }}>Beli Akses</button>
+            <button onClick={() => setShowProfileModal(true)} className="bevel-btn" title="Profil" style={{ width: 36, height: 36, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="7" r="4" stroke="currentColor" strokeWidth="2" /></svg>
+            </button>
             <button onClick={() => setShowAdminModal(true)} className="bevel-btn" title="Admin" style={{ width: 36, height: 36, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" strokeWidth="1.5" /></svg>
             </button>
@@ -1113,7 +1327,8 @@ function App() {
         </header>
 
         <div className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", marginTop: -12, marginBottom: 20 }}>
-          Obfuscate: {obfStatusText(licenseState)} · Unobfuscate: {unobfStatusText(licenseState)}
+          {profileName && <React.Fragment>Halo, {profileName} · </React.Fragment>}
+          Obfuscate: {obfStatusText(effectiveLicenseState)} · Unobfuscate: {unobfStatusText(effectiveLicenseState)}
         </div>
 
         {activeTool === "obfuscator" ? (
@@ -1139,7 +1354,14 @@ function App() {
               <div className="bevel-panel" style={{ padding: 16 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
                   <span style={{ fontSize: 12, fontWeight: 500, color: "var(--ink-dim)" }}>Input</span>
-                  <button onClick={() => setInput("")} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--ink-dim)" }}>Hapus</button>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      ref={fileInputRef} type="file" accept=".lua,.luau,.txt"
+                      onChange={handleFileUpload} style={{ display: "none" }}
+                    />
+                    <button onClick={() => fileInputRef.current && fileInputRef.current.click()} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--cyan)", borderColor: "var(--cyan)" }}>Upload .lua</button>
+                    <button onClick={() => setInput("")} className="bevel-btn" style={{ padding: "4px 10px", fontSize: 11, color: "var(--ink-dim)" }}>Hapus</button>
+                  </div>
                 </div>
                 <textarea
                   value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false}
@@ -1286,6 +1508,112 @@ function App() {
               </div>
             </div>
             <button onClick={() => setShowBuyModal(false)} className="bevel-btn" style={{ marginTop: 16, width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)" }}>Tutup</button>
+          </div>
+        </div>
+      )}
+
+      {showProfileModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+          onClick={() => setShowProfileModal(false)}
+        >
+          <div className="bevel-panel" style={{ maxWidth: 400, width: "100%", padding: 20, maxHeight: "85vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 600 }}>Profil</h2>
+
+            {authLoading ? (
+              <p className="mono" style={{ fontSize: 11, color: "var(--ink-dim)" }}>Memuat...</p>
+            ) : !fbUser ? (
+              <React.Fragment>
+                <p className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", margin: "0 0 16px" }}>Masuk atau daftar supaya profil & lisensi kamu sinkron di semua perangkat.</p>
+                <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+                  <button
+                    onClick={() => { setAuthMode("login"); setAuthError(""); }} className="bevel-btn"
+                    style={{ flex: 1, padding: "8px 0", fontSize: 12, fontWeight: 600, borderColor: authMode === "login" ? "var(--cyan)" : "var(--edge)", color: authMode === "login" ? "var(--cyan)" : "var(--ink-dim)" }}
+                  >Masuk</button>
+                  <button
+                    onClick={() => { setAuthMode("register"); setAuthError(""); }} className="bevel-btn"
+                    style={{ flex: 1, padding: "8px 0", fontSize: 12, fontWeight: 600, borderColor: authMode === "register" ? "var(--violet)" : "var(--edge)", color: authMode === "register" ? "var(--violet)" : "var(--ink-dim)" }}
+                  >Daftar</button>
+                </div>
+                {authMode === "register" && (
+                  <input
+                    value={authName} onChange={(e) => setAuthName(e.target.value)}
+                    placeholder="Nama tampilan" className="mono"
+                    style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
+                  />
+                )}
+                <input
+                  value={authEmail} onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="Email" type="email" className="mono"
+                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
+                />
+                <input
+                  value={authPassword} onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Password (min. 6 karakter)" type="password" className="mono"
+                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 10 }}
+                />
+                {authError && <p className="mono" style={{ fontSize: 11, color: "#ff6b6b", margin: "0 0 10px" }}>{authError}</p>}
+                <button
+                  onClick={authMode === "login" ? handleLogin : handleRegister} disabled={authBusy}
+                  className="bevel-btn-cyan" style={{ width: "100%", padding: 10, fontSize: 12, marginBottom: 16 }}
+                >
+                  {authBusy ? "Memproses..." : authMode === "login" ? "Masuk" : "Buat Akun"}
+                </button>
+              </React.Fragment>
+            ) : (
+              <React.Fragment>
+                <p className="mono" style={{ fontSize: 11, color: "var(--ink-dim)", margin: "0 0 16px" }}>
+                  Masuk sebagai <span style={{ color: "var(--cyan)" }}>{fbUser.email}</span>
+                  {userDoc && userDoc.role === "owner" ? " · Owner" : ""}
+                </p>
+
+                <label className="mono" style={{ display: "block", fontSize: 11, color: "var(--ink-dim)", marginBottom: 6 }}>Nama tampilan</label>
+                <input
+                  value={profileName} onChange={(e) => setProfileName(e.target.value)}
+                  placeholder="Nama kamu" className="mono"
+                  style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 16 }}
+                />
+
+                <div className="bevel-panel" style={{ padding: 12, marginBottom: 16 }}>
+                  <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 500 }}>Status lisensi</p>
+                  <p className="mono" style={{ margin: "0 0 2px", fontSize: 11, color: "var(--ink-dim)" }}>Obfuscate: {obfStatusText(effectiveLicenseState)}</p>
+                  <p className="mono" style={{ margin: 0, fontSize: 11, color: "var(--ink-dim)" }}>Unobfuscate: {unobfStatusText(effectiveLicenseState)}</p>
+                </div>
+
+                <div className="bevel-panel" style={{ padding: 12, marginBottom: 16 }}>
+                  <p style={{ margin: "0 0 6px", fontSize: 12, fontWeight: 500 }}>Preferensi tersimpan</p>
+                  <p className="mono" style={{ margin: "0 0 2px", fontSize: 11, color: "var(--ink-dim)" }}>Tingkat obfuscate terakhir: Lv {level}</p>
+                  <p className="mono" style={{ margin: 0, fontSize: 11, color: "var(--ink-dim)" }}>Simplify nama saat unobfuscate: {simplifyNames ? "Aktif" : "Nonaktif"}</p>
+                </div>
+
+                {userDoc && userDoc.role === "owner" && (
+                  <div className="bevel-panel" style={{ padding: 12, marginBottom: 16, borderColor: "var(--amber)" }}>
+                    <p style={{ margin: "0 0 8px", fontSize: 12, fontWeight: 600, color: "var(--amber)" }}>Owner · Kasih Premium ke User</p>
+                    <input
+                      value={ownerTargetEmail} onChange={(e) => setOwnerTargetEmail(e.target.value)}
+                      placeholder="Email user" type="email" className="mono"
+                      style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 8 }}
+                    />
+                    <select
+                      value={ownerTargetTier} onChange={(e) => setOwnerTargetTier(e.target.value)} className="mono"
+                      style={{ width: "100%", padding: "10px 12px", background: "var(--bg)", border: "1px solid var(--edge)", borderRadius: 8, color: "var(--ink)", fontSize: 12, marginBottom: 8 }}
+                    >
+                      {Object.entries(TIER_INFO).map(([code, info]) => <option key={code} value={code}>{info.label}</option>)}
+                    </select>
+                    <button
+                      onClick={handleOwnerGrant} disabled={ownerBusy} className="bevel-btn"
+                      style={{ width: "100%", padding: 10, fontSize: 12, color: "var(--amber)", borderColor: "var(--amber)" }}
+                    >
+                      {ownerBusy ? "Memproses..." : "Kasih Akses"}
+                    </button>
+                  </div>
+                )}
+
+                <button onClick={handleLogout} className="bevel-btn" style={{ width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)", marginBottom: 10 }}>Keluar</button>
+              </React.Fragment>
+            )}
+
+            <button onClick={() => setShowProfileModal(false)} className="bevel-btn" style={{ width: "100%", padding: 10, fontSize: 12, color: "var(--ink-dim)" }}>Tutup</button>
           </div>
         </div>
       )}
