@@ -84,7 +84,7 @@ firebase.initializeApp(firebaseConfig);
 const fbAuth = firebase.auth();
 const fbDb = firebase.firestore();
 // Isi dengan URL Worker Cloudflare setelah Worker di-deploy.
-const LICENSE_API_URL = "https://GANTI-DENGAN-URL-WORKER.workers.dev";
+const LICENSE_API_URL = "https://sallxinf-license.salmanftmlbb.workers.dev";
 async function callLicenseApi(path, payload) {
   if (LICENSE_API_URL.includes("GANTI-DENGAN-URL-WORKER")) throw new Error("URL Worker belum diatur.");
   const user = fbAuth.currentUser;
@@ -1950,4 +1950,4 @@ function App() {
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
           onClick={() => setShowAdminModal(false)}
         >
-          
+  
